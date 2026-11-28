@@ -37,7 +37,7 @@ A cast is one line. The glyph says its state:
 | --- | --- |
 | `▶` | runs |
 | `⏸` | waits on your answer |
-| `◷` | waits on a cast it queued |
+| `◷` | waits on a cast it queued, or finished while one still goes |
 | `↻` | recovers from a step that raised |
 | `…` | is queued and not started yet |
 | `✓` | finished |
@@ -45,8 +45,9 @@ A cast is one line. The glyph says its state:
 | `⚠` | lost its connection; `vekna cast --continue` carries it on |
 
 A running cast shows `…` and the rite it is on now. A cast shows `@now` while
-it lives. Once it ended, it shows the time it began: `14:32`, or `Nov 27 14:32`
-when it did not begin today.
+it lives, and while a cast it queued still goes after it finished. Once it
+ended, it shows the time it began: `14:32`, or `Nov 27 14:32` when it did not
+begin today.
 
 A ritual line holds the casts that still run or ask. A cast that ended moves
 under the `finished` line of its project, which lists every ended cast by

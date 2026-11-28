@@ -30,6 +30,7 @@ _WORD: dict[CastStatus, Word] = {
     "error": "failed",
     "disconnected": "aborted",
 }
+NOW = "@now"
 # What `word` says of a live cast. An ended one with a prompt open is "waiting" too.
 LIVE: tuple[Word, ...] = ("running", "waiting", "on child", "recovering", "queued")
 _TALLY: tuple[Word, ...] = (*LIVE, "done", "failed", "aborted")
@@ -123,7 +124,7 @@ def _recovering(view: CastView) -> bool:
 # it began, and one that ended says the clock time, dated unless that was today.
 def began(view: CastView, now: datetime) -> str:
     if live(view):
-        return "@now"
+        return NOW
     at = view.hello.started_at.astimezone()
     today = at.date() == now.astimezone().date()
     return f"{at:%H:%M}" if today else f"{at:%b %d %H:%M}"
