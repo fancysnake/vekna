@@ -54,6 +54,11 @@ when.
 - **An ended cast in the window's tree says the time it began**, `14:32`, or
   `Nov 27 14:32` when it did not begin today, where it said a slot (`@<1h`).
   Two casts of one hour now read apart. The slot still cuts a streak.
+- **A cast that another cast queued is under its own ritual in the window's
+  tree**, with its time, and no longer under the cast that queued it. It hung
+  there only while both were in the tree view. A streak (`x8`) folds by the
+  cast's own status, not by what it queued. The right page still says
+  `queued by`.
 - **`Channel.decide` takes one `Question`**: a channel of your own now reads
   the prompt, options, free text and reactions off that value. `vekna.trial`'s
   `Asked` is the same type.
@@ -69,9 +74,6 @@ when.
   shows the split by role, with cabinet's `heal` as the example, and what one
   payload model carried by every step costs: a class for each step and a
   rebuild at each hop.
-- **A finished cast stays live in the window while a cast it queued still
-  goes**: its line shows `◷` and `@now` in place of `✓` and the time it began.
-  A cast that failed keeps `✗` and its time.
 
 ### Fixed
 

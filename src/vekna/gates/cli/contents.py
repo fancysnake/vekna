@@ -8,7 +8,7 @@ from typing import Literal
 from vekna.pacts.casts import CastView, RiteView, named
 
 from .cast_text import LIVE, Word, ended, innermost, live, word
-from .streaks import Kids, kids_of, said_args, streaks, with_kids
+from .streaks import said_args, streaks
 
 Kind = Literal["project", "ritual", "cast", "more", "rite", "day", "finished"]
 
@@ -28,12 +28,10 @@ def _alive(counts: Counts) -> bool:
 # One line of the contents. The key is stable across repaints, so the cursor and
 # the operator's folds stay on the line they were put on. A folded line keeps
 # its children and is drawn without them, so what `w` and `t` reach into a fold
-# for is still there; a folded cast still draws the casts it queued. A
-# project, ritual, `finished` or day line holds every cast under it, newest
-# first, the casts others queued too. A cast line holds its streak, newest
-# first: the casts before it that ended as it did, which it stands for. It has
-# no name: its arguments are on the right page, where there is room for them.
-# A `nested` cast hangs under the cast that queued it.
+# for is still there. A project, ritual, `finished` or day line holds every
+# cast under it, newest first. A cast line holds its streak, newest first: the
+# casts before it that ended as it did, which it stands for. It has no name:
+# its arguments are on the right page, where there is room for them.
 @dataclass(frozen=True)
 class Entry:  # pylint: disable=too-many-instance-attributes
     key: str
@@ -47,14 +45,10 @@ class Entry:  # pylint: disable=too-many-instance-attributes
     project: str | None = None
     streak: tuple[CastView, ...] = ()
     children: tuple["Entry", ...] = ()
-    nested: bool = False
 
-    # A folded cast hides its rites, not the casts it queued.
     @property
     def shown(self) -> tuple["Entry", ...]:
-        if not self.folded:
-            return self.children
-        return tuple(child for child in self.children if child.nested)
+        return () if self.folded else self.children
 
     # Every cast under the line, folded away or not.
     @property
@@ -67,20 +61,6 @@ class Entry:  # pylint: disable=too-many-instance-attributes
             if child.kind == "cast" or child.kind in _HOLDS_CASTS
             for cast in child.casts
         )
-
-    # What happens on a cast's line and under it, the casts it queued included.
-    @property
-    def total(self) -> Counts:
-        kids = (child.total for child in self.children if child.kind == "cast")
-        return sum(kids, self.counts)
-
-    # A cast that ended well is not over while a cast it queued still goes.
-    @property
-    def on_queued(self) -> bool:
-        if self.view is None or word(self.view) != "done":
-            return False
-        kids = (child.total for child in self.children if child.kind == "cast")
-        return _alive(sum(kids, Counts()))
 
 
 def project_key(view: CastView) -> str:
@@ -125,31 +105,10 @@ def _newest_started(streak: tuple[CastView, ...]) -> datetime:
     return streak[0].hello.started_at
 
 
-# What the tree view is drawn from besides the reading: the casts each cast
-# queued that it draws, and the ids of those; and `ended_by`, every cast each
-# cast queued, those in the history view too, since how a cast ended takes in
-# all of them.
 @dataclass(frozen=True)
 class _Tree:
     reading: Reading
     now: datetime
-    kids: Kids
-    nested: AbstractSet[str]
-    ended_by: Kids
-
-
-def _tree(
-    reading: Reading,
-    *,
-    recent: Sequence[CastView],
-    every: Sequence[CastView],
-    now: datetime,
-) -> _Tree:
-    kids = kids_of(recent)
-    nested = {kid.hello.cast_id for queued in kids.values() for kid in queued}
-    return _Tree(
-        reading=reading, now=now, kids=kids, nested=nested, ended_by=kids_of(every)
-    )
 
 
 # A cast that asks is the operator's business however long ago it ended.
@@ -167,7 +126,7 @@ def historic(view: CastView, reading: Reading, now: datetime) -> bool:
 # arguments, is not drawn: the newest of such a streak stands for all of them.
 # A ritual line holds what still runs or asks. Every streak that ended is under
 # the project's `finished`, by ritual, newest first. A cast another cast queued
-# hangs under that cast.
+# is under its own ritual like any other.
 # The history view, "what happened and when": day > cast, newest first, of the
 # casts that ended longer ago than that.
 def contents(casts: Sequence[CastView], reading: Reading, now: datetime) -> list[Entry]:
@@ -175,7 +134,7 @@ def contents(casts: Sequence[CastView], reading: Reading, now: datetime) -> list
     old: list[CastView] = []
     for view in casts:
         (old if historic(view, reading, now) else recent).append(view)
-    tree = _tree(reading, recent=recent, every=casts, now=now)
+    tree = _Tree(reading=reading, now=now)
     if reading.history:
         return _days(old, tree)
     by_project: dict[str, list[CastView]] = {}
@@ -219,8 +178,7 @@ def _folds(reading: Reading, views: Sequence[CastView]) -> AbstractSet[str]:
 def _project(key: str, views: list[CastView], tree: _Tree) -> Entry:
     by_ritual: dict[str, list[CastView]] = {}
     for view in views:
-        if view.hello.cast_id not in tree.nested:
-            by_ritual.setdefault(view.hello.ritual, []).append(view)
+        by_ritual.setdefault(view.hello.ritual, []).append(view)
     going: list[Entry] = []
     past: list[Entry] = []
     for _, ritual_views in sorted(by_ritual.items()):
@@ -266,14 +224,13 @@ def _finished(*, key: str, rituals: list[Entry], tree: _Tree) -> Entry:
 
 # `lines` are cast lines of one ritual, newest first, each with its streak.
 def _ritual(*, key: str, lines: list[Entry], tree: _Tree) -> Entry:
-    standing = [view for entry in lines for view in entry.streak]
-    views = with_kids(standing, tree.kids)
+    views = [view for entry in lines for view in entry.streak]
     return _fold(
         Entry(
             key=key,
             kind="ritual",
-            name=standing[0].hello.ritual,
-            counts=sum((entry.total for entry in lines), Counts()),
+            name=views[0].hello.ritual,
+            counts=sum((entry.counts for entry in lines), Counts()),
             views=tuple(sorted(views, key=_started, reverse=True)),
             children=tuple(lines),
         ),
@@ -291,29 +248,20 @@ def _streak_lines(
         by_args.setdefault(said_args(view), []).append(view)
 
     found = [
-        streak
-        for same in by_args.values()
-        for streak in streaks(same, tree.ended_by, now=tree.now)
+        streak for same in by_args.values() for streak in streaks(same, now=tree.now)
     ]
     going: list[Entry] = []
     past: list[Entry] = []
     for streak in sorted(found, key=_newest_started, reverse=True):
         first = streak[0]
         entry = _cast(view=first, tree=tree, streak=streak)
-        (going if _alive(entry.total) else past).append(entry)
+        (going if _alive(entry.counts) else past).append(entry)
     return going, past
 
 
 # A cast with nothing to say of now is folded over its whole rite tree until
-# it is opened; one that has no rites has nothing to open. The casts it queued
-# show under it either way.
-def _cast(
-    *,
-    view: CastView,
-    tree: _Tree,
-    streak: tuple[CastView, ...] = (),
-    nested: bool = False,
-) -> Entry:
+# it is opened; one that has no rites has nothing to open.
+def _cast(*, view: CastView, tree: _Tree, streak: tuple[CastView, ...] = ()) -> Entry:
     reading = tree.reading
     cast_id = view.hello.cast_id
     opened = cast_key(cast_id) in reading.toggled or cast_id == reading.kept_open
@@ -322,30 +270,12 @@ def _cast(
         key=cast_key(cast_id),
         kind="cast",
         name="",
-        counts=sum(
-            (_counts(stood) for stood in _stood_for(view, streak, tree)), Counts()
-        ),
+        counts=sum((_counts(stood) for stood in streak or (view,)), Counts()),
         folded=not opened and not now and bool(view.rites),
         view=view,
         streak=streak or (view,),
-        children=(*(now or rite_tree(view, reading.toggled)), *_queued(view, tree)),
-        nested=nested,
+        children=tuple(now or rite_tree(view, reading.toggled)),
     )
-
-
-# The casts a line counts itself: the newest cast, whose queued casts are drawn
-# under it and counted there, and the casts it stands for with all they queued.
-def _stood_for(
-    view: CastView, streak: tuple[CastView, ...], tree: _Tree
-) -> list[CastView]:
-    return [view, *with_kids(streak[1:], tree.kids)]
-
-
-def _queued(view: CastView, tree: _Tree) -> list[Entry]:
-    return [
-        _cast(view=kid, tree=tree, nested=True)
-        for kid in tree.kids.get(view.hello.cast_id, ())
-    ]
 
 
 def _counts(view: CastView) -> Counts:

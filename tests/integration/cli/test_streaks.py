@@ -41,7 +41,7 @@ class TestStreaks:
     def test_casts_of_one_slot_are_one_streak(older: timedelta, newer: timedelta):
         views = [_ended("c1", older), _ended("c2", newer)]
 
-        assert len(streaks(views, {}, now=_NOW)) == 1
+        assert len(streaks(views, now=_NOW)) == 1
 
     @staticmethod
     @pytest.mark.parametrize(
@@ -50,4 +50,4 @@ class TestStreaks:
     def test_a_slot_boundary_cuts_a_streak(boundary: timedelta):
         older, newer = _ended("c1", boundary), _ended("c2", boundary - _SECOND)
 
-        assert streaks([older, newer], {}, now=_NOW) == [(newer,), (older,)]
+        assert streaks([older, newer], now=_NOW) == [(newer,), (older,)]

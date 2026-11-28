@@ -865,22 +865,6 @@ class TestStreaks:
         assert "/proj" not in head
 
     @staticmethod
-    async def test_a_ritual_line_lists_the_casts_queued_under_its_casts():
-        hub = Hub()
-        hub.apply(_hello("c1", "sweep"))
-        hub.apply(_hello("k1", "look").model_copy(update={"enqueued_by": "c1"}))
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-            _to(app, "r:/proj/.git:sweep")
-            await pilot.pause(_PAINTED)
-
-            head = _text(app, "#head")
-        assert "c1" in head
-        assert "k1" in head
-
-    @staticmethod
     async def test_a_line_stands_for_the_casts_of_one_slot_only():
         hub = Hub()
         minutes = {"c1": 150, "c2": 120, "c3": 30}
@@ -909,8 +893,6 @@ class TestStreaks:
             hello = _hello(cast_id, "sweep").model_copy(update={"started_at": began})
             hub.apply(hello)
             hub.apply(CastGoodbye(cast_id=cast_id, status="ok", result=found))
-        hub.apply(_hello("k1", "look").model_copy(update={"enqueued_by": "c2"}))
-        hub.apply(CastGoodbye(cast_id="k1", status="ok"))
         app = _app(hub, [])
 
         async with app.run_test() as pilot:
@@ -922,7 +904,6 @@ class TestStreaks:
             "  finished",
             "    sweep",
             "      ✓ <time>  c2  x2",
-            "        ✓ look  k1",
         ]
 
     @staticmethod
@@ -991,125 +972,13 @@ class TestStreaks:
         assert back == tree
 
     @staticmethod
-    async def test_a_cast_whose_queued_cast_still_runs_is_not_folded():
-        hub = Hub()
-        _ran(hub, "c1", 30)
-        _ran(hub, "c2", 20)
-        hub.apply(_hello("c3", "pr_fix").model_copy(update={"enqueued_by": "c2"}))
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert _untimed(lines) == [
-            "proj (1 running)",
-            "  sweep",
-            "    ◷ @now  c2",
-            "      ▶ pr_fix  c3",
-            "  finished",
-            "    sweep",
-            "      ✓ <time>  c1",
-        ]
-
-    @staticmethod
-    async def test_a_cast_that_ended_stays_now_while_a_cast_it_queued_runs():
-        hub = Hub()
-        _ran(hub, "c1", 120)
-        hub.apply(_hello("c2", "pr_fix").model_copy(update={"enqueued_by": "c1"}))
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert lines == [
-            "proj (1 running)",
-            "  sweep",
-            "    ◷ @now  c1",
-            "      ▶ pr_fix  c2",
-        ]
-
-    @staticmethod
-    async def test_a_cast_that_failed_says_so_while_a_cast_it_queued_runs():
-        hub = Hub()
-        began = datetime.now(UTC) - timedelta(seconds=120)
-        hub.apply(_hello("c1", "sweep").model_copy(update={"started_at": began}))
-        hub.apply(CastGoodbye(cast_id="c1", status="error", detail="boom"))
-        hub.apply(_hello("c2", "pr_fix").model_copy(update={"enqueued_by": "c1"}))
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert _untimed(lines) == [
-            "proj (1 running, 1 failed)",
-            "  sweep",
-            "    ✗ <time>  c1",
-            "      ▶ pr_fix  c2",
-        ]
-
-    @staticmethod
-    async def test_casts_fold_when_what_they_queued_ended_alike_too():
-        hub = Hub()
-        for parent, kid, age in (("c1", "k1", 30), ("c2", "k2", 20)):
-            _ran(hub, parent, age)
-            hub.apply(_hello(kid, "pr_fix").model_copy(update={"enqueued_by": parent}))
-            hub.apply(CastGoodbye(cast_id=kid, status="ok"))
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert _untimed(lines) == [
-            "proj",
-            "  finished",
-            "    sweep",
-            "      ✓ <time>  c2  x2",
-            "        ✓ pr_fix  k2",
-        ]
-
-    @staticmethod
-    async def test_casts_whose_queued_casts_moved_to_history_still_fold_by_them():
-        hub = Hub()
-        long_ago = datetime.now(UTC) - timedelta(hours=2)
-        for parent, kid, age, status in (
-            ("c1", "k1", 30, "ok"),
-            ("c2", "k2", 20, "error"),
-        ):
-            _ran(hub, parent, age)
-            hub.apply(
-                _hello(kid, "pr_fix").model_copy(
-                    update={"enqueued_by": parent, "started_at": long_ago}
-                )
-            )
-            hub.apply(CastGoodbye(cast_id=kid, status=status))
-        app = _app(hub, [], history_after=timedelta(hours=1))
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert _untimed(lines) == [
-            "proj",
-            "  finished",
-            "    sweep",
-            "      ✓ <time>  c2",
-            "      ✓ <time>  c1",
-        ]
-
-    @staticmethod
-    async def test_a_cast_that_ended_folds_its_rites_and_still_shows_its_queued():
+    async def test_a_cast_that_ended_folds_its_rites():
         hub = Hub()
         hub.apply(_hello("c1", "sweep"))
         hub.apply(_rite("r1", "look"))
         hub.apply(
             RiteFinished(cast_id="c1", rite_id="r1", status="ok", finished_at=_WHEN)
         )
-        hub.apply(_hello("k1", "pr_fix").model_copy(update={"enqueued_by": "c1"}))
-        hub.apply(CastGoodbye(cast_id="k1", status="ok"))
         hub.apply(CastGoodbye(cast_id="c1", status="ok"))
         app = _app(hub, [])
 
@@ -1126,7 +995,6 @@ class TestStreaks:
             "  finished",
             "    sweep",
             f"      ▸ ✓ {_LONG_AGO}  c1",
-            "        ✓ pr_fix  k1",
         ]
         assert opened == [
             "proj",
@@ -1134,29 +1002,10 @@ class TestStreaks:
             "    sweep",
             f"      ✓ {_LONG_AGO}  c1",
             "        ✓ look  0s",
-            "        ✓ pr_fix  k1",
         ]
 
     @staticmethod
-    async def test_queued_casts_of_one_ritual_say_their_ritual_and_no_argument():
-        hub = Hub()
-        hub.apply(_hello("c1", "sweep"))
-        for kid, number in (("k1", 1), ("k2", 2)):
-            hub.apply(
-                _hello(kid, "pr_fix").model_copy(
-                    update={"enqueued_by": "c1", "components": {"number": number}}
-                )
-            )
-        app = _app(hub, [])
-
-        async with app.run_test() as pilot:
-            await pilot.pause(_PAINTED)
-
-            lines = _contents(app)
-        assert lines[-2:] == ["      ▶ pr_fix  k1", "      ▶ pr_fix  k2"]
-
-    @staticmethod
-    async def test_a_queued_cast_hangs_under_the_cast_that_queued_it():
+    async def test_a_queued_cast_that_asks_is_under_its_own_ritual():
         hub = Hub()
         hub.apply(_hello("c1", "sweep"))
         hub.apply(_hello("c2", "pr_fix").model_copy(update={"enqueued_by": "c1"}))
@@ -1172,11 +1021,38 @@ class TestStreaks:
             cursor = _cursor(app)
         assert lines == [
             "proj (1 running, 1 waiting)",
+            "  pr_fix",
+            "    ⏸ @now  c2  asks",
             "  sweep",
             "    ▶ @now  c1",
-            "      ⏸ pr_fix  c2  asks",
         ]
         assert cursor == "c:c2"
+
+    @staticmethod
+    async def test_an_ended_queued_cast_says_its_time_under_its_own_ritual():
+        hub = Hub()
+        _ran(hub, "c1", 180)
+        began = datetime.now(UTC) - timedelta(seconds=120)
+        hub.apply(
+            _hello("c2", "pr_fix").model_copy(
+                update={"enqueued_by": "c1", "started_at": began}
+            )
+        )
+        hub.apply(CastGoodbye(cast_id="c2", status="ok"))
+        app = _app(hub, [])
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+
+            lines = _contents(app)
+        assert _untimed(lines) == [
+            "proj",
+            "  finished",
+            "    pr_fix",
+            "      ✓ <time>  c2",
+            "    sweep",
+            "      ✓ <time>  c1",
+        ]
 
 
 # Longer than a fitting window waits for its casts to stop arriving.
