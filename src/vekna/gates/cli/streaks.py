@@ -1,16 +1,18 @@
 import json
 from bisect import bisect_right
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from vekna.pacts.casts import CastView
 
 from .cast_text import live
 
-_HOUR = 3600
-_DAY = 86400
-# The ages in seconds that end a slot under a day; past it each day is a slot.
-_SLOT_ENDS = (60, _HOUR, 3 * _HOUR, 6 * _HOUR, 12 * _HOUR, _DAY)
+# The ages that end a slot in the first day; from 12 hours on, each whole day of
+# age is one slot.
+_SLOT_ENDS = (
+    timedelta(minutes=1),
+    *(timedelta(hours=hours) for hours in (1, 3, 6, 12)),
+)
 
 
 def _started(view: CastView) -> tuple[datetime, str]:
@@ -23,10 +25,9 @@ def said_args(view: CastView) -> str:
 
 # Which slot of age a cast began in: where a streak is cut, so one line never
 # stands for casts far apart.
-def _slot(view: CastView, now: datetime) -> int:
-    if (seconds := (now - view.hello.started_at).total_seconds()) < _DAY:
-        return bisect_right(_SLOT_ENDS, seconds)
-    return len(_SLOT_ENDS) + int(seconds // _DAY)
+def _slot(view: CastView, now: datetime) -> tuple[int, int]:
+    age = now - view.hello.started_at
+    return age.days, bisect_right(_SLOT_ENDS, age)
 
 
 # The casts of one ritual with one set of arguments, cut where a cast ended
@@ -37,7 +38,7 @@ def _slot(view: CastView, now: datetime) -> int:
 # different things still stand for each other; the right page shows the newest.
 def streaks(views: Sequence[CastView], *, now: datetime) -> list[tuple[CastView, ...]]:
     found: list[list[CastView]] = []
-    last: tuple[str, int] | None = None
+    last: tuple[str, tuple[int, int]] | None = None
     for view in sorted(views, key=_started):
         ended = None if live(view) else (view.status, _slot(view, now))
         if found and ended is not None and ended == last:

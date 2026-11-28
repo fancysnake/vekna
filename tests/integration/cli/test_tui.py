@@ -1,7 +1,6 @@
 import asyncio
 import contextlib
 import math
-import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -41,10 +40,10 @@ _PATIENCE = 1000
 _NARROWEST_GUIDES = 2
 # A line above the end of a long output, for scrolling up to.
 _UP = 10
+# The time every window here reads: noon on Jan 10 in Tokyo.
+_NOW = datetime(2026, 1, 10, 3, tzinfo=UTC)
 # What an ended cast that began at `_WHEN` says of when, in Tokyo.
 _LONG_AGO = "Jan 01 09:00"
-# A time of day, dated when the day turned since.
-_TIME = re.compile(r"(?:[A-Z][a-z]{2} \d\d )?\d\d:\d\d")
 
 pytestmark = pytest.mark.usefixtures("_tokyo")
 
@@ -177,7 +176,7 @@ def _app(
             quiet=quiet,
         ),
         daemon=_Vigils().to_daemon(send=sent.append, mark=mark),
-        outside=Outside(branch_of=branch_of, history_after=read),
+        outside=Outside(branch_of=branch_of, history_after=read, now=lambda: _NOW),
     )
 
 
@@ -772,14 +771,9 @@ class TestVersion:
 
 # A cast of `sweep` that began `age` seconds ago and has ended.
 def _ran(hub: Hub, cast_id: str, age: int, **said: object) -> None:
-    began = datetime.now(UTC) - timedelta(seconds=age)
+    began = _NOW - timedelta(seconds=age)
     hub.apply(_hello(cast_id, "sweep").model_copy(update={"started_at": began, **said}))
     hub.apply(CastGoodbye(cast_id=cast_id, status="ok", result={"found": []}))
-
-
-# For casts that began a moment before the test ran, whose time no literal says.
-def _untimed(lines: list[str]) -> list[str]:
-    return [_TIME.sub("<time>", line) for line in lines]
 
 
 @pytest.mark.asyncio
@@ -798,11 +792,11 @@ class TestStreaks:
 
             lines = _contents(app)
             head = _text(app, "#head").splitlines()
-        assert _untimed(lines[:-1]) == [
+        assert lines[:-1] == [
             "proj (1 failed)",
             "  finished",
             "    sweep",
-            "      ✓ <time>  c3  x3",
+            "      ✓ 11:59  c3  x3",
         ]
         assert lines[-1] == f"      ✗ {_LONG_AGO}  c0"
         assert head[-1].startswith("x3 — every cast since ")
@@ -811,7 +805,7 @@ class TestStreaks:
     async def test_a_line_of_failed_casts_counts_every_failure():
         hub = Hub()
         for cast_id, age in (("c1", 30), ("c2", 20), ("c3", 10)):
-            began = datetime.now(UTC) - timedelta(seconds=age)
+            began = _NOW - timedelta(seconds=age)
             hub.apply(_hello(cast_id, "sweep").model_copy(update={"started_at": began}))
             hub.apply(CastGoodbye(cast_id=cast_id, status="error", detail="boom"))
         app = _app(hub, [])
@@ -820,11 +814,11 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj (3 failed)",
             "  finished",
             "    sweep",
-            "      ✗ <time>  c3  x3",
+            "      ✗ 11:59  c3  x3",
         ]
 
     @staticmethod
@@ -832,7 +826,7 @@ class TestStreaks:
         hub = Hub()
         for parent, kid, age in (("p1", "k1", 30), ("p2", "k2", 20)):
             _ran(hub, parent, age)
-            began = datetime.now(UTC) - timedelta(seconds=age - 1)
+            began = _NOW - timedelta(seconds=age - 1)
             hello = _hello(kid, "look").model_copy(
                 update={"enqueued_by": parent, "started_at": began}
             )
@@ -876,18 +870,18 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj",
             "  finished",
             "    sweep",
-            "      ✓ <time>  c3",
-            "      ✓ <time>  c2  x2",
+            "      ✓ 11:30  c3",
+            "      ✓ 10:00  c2  x2",
         ]
 
     @staticmethod
     async def test_casts_of_one_slot_that_did_not_fail_are_one_line():
         hub = Hub()
-        began = datetime.now(UTC) - timedelta(hours=4)
+        began = _NOW - timedelta(hours=4)
         for cast_id, found in (("c1", ["a"]), ("c2", [])):
             began += timedelta(minutes=1)
             hello = _hello(cast_id, "sweep").model_copy(update={"started_at": began})
@@ -899,12 +893,7 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
-            "proj",
-            "  finished",
-            "    sweep",
-            "      ✓ <time>  c2  x2",
-        ]
+        assert lines == ["proj", "  finished", "    sweep", "      ✓ 08:02  c2  x2"]
 
     @staticmethod
     async def test_a_cast_still_running_is_never_folded_into_the_one_before():
@@ -917,13 +906,13 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj (1 running)",
             "  sweep",
             "    ▶ @now  c2",
             "  finished",
             "    sweep",
-            "      ✓ <time>  c1",
+            "      ✓ 11:59  c1",
         ]
 
     @staticmethod
@@ -937,12 +926,12 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj",
             "  finished",
             "    sweep",
-            "      ✓ <time>  c2",
-            "      ✓ <time>  c1",
+            "      ✓ 11:59  c2",
+            "      ✓ 11:59  c1",
         ]
 
     @staticmethod
@@ -1032,7 +1021,7 @@ class TestStreaks:
     async def test_an_ended_queued_cast_says_its_time_under_its_own_ritual():
         hub = Hub()
         _ran(hub, "c1", 180)
-        began = datetime.now(UTC) - timedelta(seconds=120)
+        began = _NOW - timedelta(seconds=120)
         hub.apply(
             _hello("c2", "pr_fix").model_copy(
                 update={"enqueued_by": "c1", "started_at": began}
@@ -1045,13 +1034,13 @@ class TestStreaks:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj",
             "  finished",
             "    pr_fix",
-            "      ✓ <time>  c2",
+            "      ✓ 11:58  c2",
             "    sweep",
-            "      ✓ <time>  c1",
+            "      ✓ 11:57  c1",
         ]
 
 
@@ -1097,7 +1086,9 @@ def _fitting(hub: Hub | None = None) -> VeknaApp:
             project="/proj/.git", root="/proj", history_after=timedelta.max, fit=True
         ),
         daemon=_Vigils().to_daemon(send=lambda _: None, mark=mark),
-        outside=Outside(branch_of=branch_of, history_after=history_after),
+        outside=Outside(
+            branch_of=branch_of, history_after=history_after, now=lambda: _NOW
+        ),
     )
 
 
@@ -1380,9 +1371,7 @@ class TestHistory:
     @staticmethod
     async def test_a_cast_that_ended_within_the_setting_stays_in_the_tree_view():
         hub = Hub()
-        hub.apply(
-            _hello("c1", "sweep").model_copy(update={"started_at": datetime.now(UTC)})
-        )
+        hub.apply(_hello("c1", "sweep").model_copy(update={"started_at": _NOW}))
         hub.apply(CastGoodbye(cast_id="c1", status="error"))
         app = _app(hub, [], history_after=timedelta(days=1))
 
@@ -1390,11 +1379,11 @@ class TestHistory:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert _untimed(lines) == [
+        assert lines == [
             "proj (1 failed)",
             "  finished",
             "    sweep",
-            "      ✗ <time>  c1",
+            "      ✗ 12:00  c1",
         ]
 
 

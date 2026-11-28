@@ -105,12 +105,6 @@ def _newest_started(streak: tuple[CastView, ...]) -> datetime:
     return streak[0].hello.started_at
 
 
-@dataclass(frozen=True)
-class _Tree:
-    reading: Reading
-    now: datetime
-
-
 # A cast that asks is the operator's business however long ago it ended.
 def historic(view: CastView, reading: Reading, now: datetime) -> bool:
     if live(view) or view.waiting:
@@ -134,27 +128,31 @@ def contents(casts: Sequence[CastView], reading: Reading, now: datetime) -> list
     old: list[CastView] = []
     for view in casts:
         (old if historic(view, reading, now) else recent).append(view)
-    tree = _Tree(reading=reading, now=now)
     if reading.history:
-        return _days(old, tree)
+        return _days(old, reading)
     by_project: dict[str, list[CastView]] = {}
     for view in recent:
         by_project.setdefault(project_key(view), []).append(view)
-    projects = [_project(key, views, tree) for key, views in by_project.items()]
+    projects = [
+        _project(key=key, views=views, reading=reading, now=now)
+        for key, views in by_project.items()
+    ]
     return sorted(projects, key=_named)
 
 
 # A day is the reader's own, like every time the window says.
-def _days(views: list[CastView], tree: _Tree) -> list[Entry]:
+def _days(views: list[CastView], reading: Reading) -> list[Entry]:
     by_day: dict[str, list[CastView]] = {}
     for view in sorted(views, key=ended, reverse=True):
         day = f"{ended(view).astimezone():%Y-%m-%d %a}"
         by_day.setdefault(day, []).append(view)
-    return [_day(day, found, tree) for day, found in by_day.items()]
+    return [
+        _day(day=day, views=found, reading=reading) for day, found in by_day.items()
+    ]
 
 
-def _day(day: str, views: list[CastView], tree: _Tree) -> Entry:
-    casts = [_cast(view=view, tree=tree) for view in views]
+def _day(*, day: str, views: list[CastView], reading: Reading) -> Entry:
+    casts = [_cast(view=view, reading=reading, streak=(view,)) for view in views]
     return _fold(
         Entry(
             key=f"d:{day}",
@@ -164,7 +162,7 @@ def _day(day: str, views: list[CastView], tree: _Tree) -> Entry:
             views=tuple(views),
             children=tuple(casts),
         ),
-        tree.reading.toggled,
+        reading.toggled,
     )
 
 
@@ -175,23 +173,28 @@ def _folds(reading: Reading, views: Sequence[CastView]) -> AbstractSet[str]:
     return reading.toggled
 
 
-def _project(key: str, views: list[CastView], tree: _Tree) -> Entry:
+def _project(
+    *, key: str, views: list[CastView], reading: Reading, now: datetime
+) -> Entry:
     by_ritual: dict[str, list[CastView]] = {}
     for view in views:
         by_ritual.setdefault(view.hello.ritual, []).append(view)
     going: list[Entry] = []
     past: list[Entry] = []
     for _, ritual_views in sorted(by_ritual.items()):
-        now, before = _streak_lines(ritual_views, tree)
+        current, before = _streak_lines(views=ritual_views, reading=reading, now=now)
         ritual = ritual_key(ritual_views[0])
-        if now:
-            going.append(_ritual(key=ritual, lines=now, tree=tree))
+        if current:
+            going.append(_ritual(key=ritual, lines=current, reading=reading))
         if before:
-            past.append(_ritual(key=finished_key(ritual), lines=before, tree=tree))
-    lines = [
-        *going,
-        *([_finished(key=finished_key(key), rituals=past, tree=tree)] if past else []),
-    ]
+            past.append(
+                _ritual(key=finished_key(ritual), lines=before, reading=reading)
+            )
+    lines = [*going]
+    if past:
+        lines.append(
+            _finished(key=finished_key(key), rituals=past, toggled=reading.toggled)
+        )
     project = views[0].hello.project
     return _fold(
         Entry(
@@ -203,11 +206,11 @@ def _project(key: str, views: list[CastView], tree: _Tree) -> Entry:
             views=tuple(sorted(views, key=_started, reverse=True)),
             children=tuple(lines),
         ),
-        _folds(tree.reading, views),
+        _folds(reading, views),
     )
 
 
-def _finished(*, key: str, rituals: list[Entry], tree: _Tree) -> Entry:
+def _finished(*, key: str, rituals: list[Entry], toggled: AbstractSet[str]) -> Entry:
     views = [view for ritual in rituals for view in ritual.views]
     return _fold(
         Entry(
@@ -218,12 +221,12 @@ def _finished(*, key: str, rituals: list[Entry], tree: _Tree) -> Entry:
             views=tuple(sorted(views, key=_started, reverse=True)),
             children=tuple(rituals),
         ),
-        tree.reading.toggled,
+        toggled,
     )
 
 
 # `lines` are cast lines of one ritual, newest first, each with its streak.
-def _ritual(*, key: str, lines: list[Entry], tree: _Tree) -> Entry:
+def _ritual(*, key: str, lines: list[Entry], reading: Reading) -> Entry:
     views = [view for entry in lines for view in entry.streak]
     return _fold(
         Entry(
@@ -234,35 +237,32 @@ def _ritual(*, key: str, lines: list[Entry], tree: _Tree) -> Entry:
             views=tuple(sorted(views, key=_started, reverse=True)),
             children=tuple(lines),
         ),
-        _folds(tree.reading, views),
+        _folds(reading, views),
     )
 
 
 # The streaks of one ritual as cast lines, newest first: those with anything
 # under them that still runs or asks, then those that ended.
 def _streak_lines(
-    views: list[CastView], tree: _Tree
+    *, views: list[CastView], reading: Reading, now: datetime
 ) -> tuple[list[Entry], list[Entry]]:
     by_args: dict[str, list[CastView]] = {}
     for view in views:
         by_args.setdefault(said_args(view), []).append(view)
 
-    found = [
-        streak for same in by_args.values() for streak in streaks(same, now=tree.now)
-    ]
+    found = [streak for same in by_args.values() for streak in streaks(same, now=now)]
     going: list[Entry] = []
     past: list[Entry] = []
     for streak in sorted(found, key=_newest_started, reverse=True):
         first = streak[0]
-        entry = _cast(view=first, tree=tree, streak=streak)
+        entry = _cast(view=first, reading=reading, streak=streak)
         (going if _alive(entry.counts) else past).append(entry)
     return going, past
 
 
 # A cast with nothing to say of now is folded over its whole rite tree until
 # it is opened; one that has no rites has nothing to open.
-def _cast(*, view: CastView, tree: _Tree, streak: tuple[CastView, ...] = ()) -> Entry:
-    reading = tree.reading
+def _cast(*, view: CastView, reading: Reading, streak: tuple[CastView, ...]) -> Entry:
     cast_id = view.hello.cast_id
     opened = cast_key(cast_id) in reading.toggled or cast_id == reading.kept_open
     now = [] if opened else _now(view)
@@ -270,10 +270,10 @@ def _cast(*, view: CastView, tree: _Tree, streak: tuple[CastView, ...] = ()) -> 
         key=cast_key(cast_id),
         kind="cast",
         name="",
-        counts=sum((_counts(stood) for stood in streak or (view,)), Counts()),
+        counts=sum((_counts(stood) for stood in streak), Counts()),
         folded=not opened and not now and bool(view.rites),
         view=view,
-        streak=streak or (view,),
+        streak=streak,
         children=tuple(now or rite_tree(view, reading.toggled)),
     )
 

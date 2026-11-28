@@ -128,19 +128,16 @@ def line_text(
     return text
 
 
-def _cast_said(view: CastView, now: datetime, *, history: bool) -> str:
-    return _ended_said(view) if history else began(view, now)
-
-
 def _ended_said(view: CastView) -> str:
     return f"{ended(view).astimezone():%H:%M}  {view.hello.ritual}"
 
 
 def _cast_label(view: CastView, *, now: datetime, history: bool) -> Text:
+    said = _ended_said(view) if history else began(view, now)
     text = Text.assemble(
         _cast_glyph(view),
         " ",
-        (_cast_said(view, now, history=history), _ASKS if view.waiting else ""),
+        (said, _ASKS if view.waiting else ""),
         (f"  {view.hello.cast_id[:SHORT_ID]}", "dim"),
     )
     if view.waiting:
