@@ -30,6 +30,7 @@ from vekna.lexicon._links.unattended import UnattendedChannel
 from vekna.lexicon._mills.engine import (
     FocusSlot,
     Grimoire,
+    RiteChannel,
     SessionBook,
     cast_context,
     emit_delta,
@@ -432,6 +433,36 @@ async def ask(_: Ask) -> Done[None]:
     return Done(None)
 
 
+class AskInKeywords(BaseModel):
+    pass
+
+
+@step
+async def ask_in_keywords(_: AskInKeywords) -> Done[None]:
+    await current_rite().channel.decide(prompt="merge #74 now?", options=["yes"])
+    return Done(None)
+
+
+@step
+def unasked_keywords(failure: Failure[AskInKeywords]) -> Done[Report]:
+    return Done(Report(attempts=failure.attempt, message=failure.error.message))
+
+
+class AskTwice(BaseModel):
+    pass
+
+
+@step
+async def ask_twice(_: AskTwice) -> Done[None]:
+    await current_rite().channel.decide(Question(prompt="one"), prompt="two")
+    return Done(None)
+
+
+@step
+def unasked_twice(failure: Failure[AskTwice]) -> Done[Report]:
+    return Done(Report(attempts=failure.attempt, message=failure.error.message))
+
+
 @step
 def unasked(failure: Failure[Ask]) -> Done[Report]:
     return Done(Report(attempts=failure.attempt, message=failure.error.message))
@@ -580,6 +611,31 @@ class TestFailureRouting:
         assert result == Report(
             attempts=1, message="unattended cast refused to ask: merge #74 now?"
         )
+
+    @staticmethod
+    def test_a_prompt_asked_in_keywords_is_asked_and_warns():
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            result, _ = _cast(AskInKeywords(), channel=UnattendedChannel())
+
+        assert result == Report(
+            attempts=1, message="unattended cast refused to ask: merge #74 now?"
+        )
+
+    @staticmethod
+    def test_a_question_beside_keywords_is_refused():
+        result, _ = _cast(AskTwice(), channel=UnattendedChannel())
+
+        assert result == Report(
+            attempts=1, message="decide() takes one Question, or the keywords of one"
+        )
+
+    @staticmethod
+    def test_attended_set_on_a_rite_channel_reaches_the_channel_under_it():
+        channel = UnattendedChannel()
+
+        RiteChannel(channel).attended = True
+
+        assert channel.attended is True
 
     @staticmethod
     def test_the_unattended_channel_names_the_prompt_it_refused():
