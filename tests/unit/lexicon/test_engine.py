@@ -39,7 +39,7 @@ from vekna.lexicon._mills.engine import (
     recovery_for,
     run_cast,
 )
-from vekna.lexicon._pacts import RiteBegan, RiteEnded, RiteStreamed
+from vekna.lexicon._pacts import Channel, RiteBegan, RiteEnded, RiteStreamed
 
 
 def _fixed_clock() -> datetime:
@@ -433,6 +433,19 @@ async def ask(_: Ask) -> Done[None]:
     return Done(None)
 
 
+class Heard(Channel):
+    def __init__(self) -> None:
+        self.questions: list[Question] = []
+
+    async def decide(self, question: Question) -> str:
+        self.questions.append(question)
+        return "yes"
+
+
+async def _asked_in_keywords(channel: Channel, **keywords: object) -> str:
+    return await RiteChannel(channel).decide(**keywords)
+
+
 class AskInKeywords(BaseModel):
     pass
 
@@ -620,6 +633,31 @@ class TestFailureRouting:
         assert result == Report(
             attempts=1, message="unattended cast refused to ask: merge #74 now?"
         )
+
+    @staticmethod
+    def test_keywords_reach_the_channel_as_one_question():
+        heard = Heard()
+
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            answer = asyncio.run(
+                _asked_in_keywords(
+                    heard, prompt="merge?", options=["yes", "no"], free=True
+                )
+            )
+
+        assert answer == "yes"
+        assert heard.questions == [
+            Question(prompt="merge?", options=("yes", "no"), free=True)
+        ]
+
+    @staticmethod
+    def test_a_prompt_alone_in_keywords_is_a_yes_or_no_question():
+        heard = Heard()
+
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            asyncio.run(_asked_in_keywords(heard, prompt="merge?"))
+
+        assert heard.questions == [Question(prompt="merge?")]
 
     @staticmethod
     def test_a_question_beside_keywords_is_refused():

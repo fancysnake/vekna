@@ -1,7 +1,6 @@
 import asyncio
 import contextlib
 import traceback
-import warnings
 from collections import Counter
 from collections.abc import (
     AsyncGenerator,
@@ -18,6 +17,7 @@ from itertools import starmap
 from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, JsonValue
+from typing_extensions import deprecated
 
 from vekna.lexicon._mills._annotations import _failed_of, _failure_of, _own_attribute
 from vekna.lexicon._mills.ledger import Ledger
@@ -361,6 +361,12 @@ class SessionBook:
             self._named[name] = session_id
 
 
+# `stacklevel=2` names the line that called `decide`, not `decide`.
+@deprecated("decide(prompt=...) is deprecated: pass one Question", stacklevel=2)
+def _asked_in_keywords() -> None:
+    pass
+
+
 # The channel a rite reaches. `decide(prompt=..., options=..., free=...)` is the
 # call a medium written before `Question` makes: it is asked, with a warning,
 # until the next major release.
@@ -389,11 +395,7 @@ class RiteChannel(Channel):
         if question is not None or prompt is None:
             msg = "decide() takes one Question, or the keywords of one"
             raise TypeError(msg)
-        warnings.warn(
-            "decide(prompt=...) is deprecated: pass one Question",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+        _asked_in_keywords()
         return await self._inner.decide(
             Question(
                 prompt=prompt,
