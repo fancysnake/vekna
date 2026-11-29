@@ -253,19 +253,16 @@ async def _closed(relaying: asyncio.Task[None] | None) -> None:
 
 
 # The task that carries questions to Discord and answers back, or none: no
-# `[discord]` is said by nothing, and one without the install by one line. A
-# token Discord refuses ends the task, and the daemon carries on without it.
+# `[discord]` is said by nothing. A token Discord refuses ends the task, and
+# the daemon carries on without it.
 def _relaying(
     *, hub: Hub, routes: Routes, setup: DiscordSetup | None
 ) -> asyncio.Task[None] | None:
     if setup is None:
         return None
-    try:
-        # discord.py is an optional install, and heavy to import.
-        from vekna.links.discord import DiscordRemote
-    except ImportError:
-        _log.warning("Discord is off: install vekna[discord] to answer casts there")
-        return None
+    # discord.py is heavy to import, and every `vekna` command imports this module.
+    from vekna.links.discord import DiscordRemote
+
     remote = DiscordRemote(setup)
     relay = Relay(casts=hub, answer=routes.answer, remote=remote, branch=branch_of)
     task = asyncio.create_task(_relayed(routes=routes, relay=relay, remote=remote))

@@ -523,8 +523,6 @@ channel category the bot works in, `vekna` unless you say otherwise, and
 `token_file` names the file that holds the bot's token, `discord-token` beside
 the user config unless you say otherwise.
 
-Discord needs the optional install, `pip install 'vekna[discord]'`. Without it
-the daemon notes once in `daemon.log` that Discord is off, and runs as before.
 The daemon reads `[discord]` and the token file again every few seconds. After
 an edit it leaves Discord and connects with what the config now says. Open
 questions are posted again by the rule for a restarted daemon, below.
@@ -775,8 +773,8 @@ vekna version
 ```
 
 ```text
-vekna 3.2.0
-daemon 3.2.0 on /run/user/1000/vekna.sock
+vekna 3.3.0
+daemon 3.3.0 on /run/user/1000/vekna.sock
 ```
 
 With nothing listening the second line is `daemon: not running`. A daemon that

@@ -1,7 +1,6 @@
 import asyncio
 import contextlib
 import logging
-import sys
 import textwrap
 from collections.abc import AsyncGenerator, Callable, Sequence
 from pathlib import Path
@@ -342,23 +341,6 @@ class TestDiscord:
             ).splitlines()
         )
         assert not _said(caplog, logging.ERROR)
-
-    @staticmethod
-    @pytest.mark.usefixtures("discord_config")
-    async def test_without_the_install_it_is_said_once_and_the_daemon_serves(
-        socket_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
-    ):
-        monkeypatch.delitem(sys.modules, "vekna.links.discord", raising=False)
-        monkeypatch.setitem(sys.modules, "discord", None)
-        async with _served(socket_path):
-            await _eventually(lambda: bool(_said(caplog, logging.WARNING)))
-            assert await alive(socket_path)
-
-        assert _said(caplog, logging.WARNING).splitlines() == [
-            "Discord is off: install vekna[discord] to answer casts there"
-        ]
 
     @staticmethod
     @pytest.mark.usefixtures("discord_config")
