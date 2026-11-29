@@ -11,6 +11,14 @@ when.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-11-29
+
+### Changed
+
+- **Discord ships with the base install**: `pip install vekna` brings
+  `discord.py`, and the `discord` extra is gone. Drop `[discord]` from your
+  install command.
+
 ## [3.2.0] - 2026-11-29
 
 ### Added
@@ -1326,7 +1334,8 @@ describes code that still exists.
 [semantic versioning]: https://semver.org/spec/v2.0.0.html
 
 <!-- Versions -->
-[unreleased]: https://github.com/fancysnake/vekna/compare/v3.2.0...HEAD
+[unreleased]: https://github.com/fancysnake/vekna/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/fancysnake/vekna/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/fancysnake/vekna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/fancysnake/vekna/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/fancysnake/vekna/compare/v2.0.0...v3.0.0
