@@ -12,6 +12,11 @@ permissively *within* a step; determinism lives at the step boundaries.
 
 Documentation is at [vekna.fancysnake.dev](https://vekna.fancysnake.dev).
 
+vekna is in active development, and its API can change between releases.
+The [changelog](https://github.com/fancysnake/vekna/blob/main/CHANGELOG.md)
+names each change. Where it can, an interface is deprecated for a release
+before it goes.
+
 ![The vekna window: casts by ritual on the left, a pr_fix cast waiting on a
 push decision on the right](https://raw.githubusercontent.com/fancysnake/vekna/main/docs/assets/tui.svg)
 
