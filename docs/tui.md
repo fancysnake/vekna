@@ -190,6 +190,18 @@ so it asks its questions here. A ritual that does not exist, or a flag that
 does not validate, shows as that cast failing, with the reason on its right
 page.
 
+`C` on a cast opens the command line with that cast's ritual and the flags it
+was cast with. On a ritual line it takes the flags of the newest cast. Press
+Enter to cast, or edit the line first:
+
+```text
+c pr_fix --pr=415
+```
+
+The line holds only the flags that were typed for that cast, not the defaults
+the ritual filled in. On a cast of another project, `C` first turns the window
+to that project, because a cast runs in the project the window is on.
+
 `x` cancels the running cast under the cursor. The first `x` says which cast
 it will cancel. The second `x` cancels it.
 

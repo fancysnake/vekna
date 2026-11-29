@@ -1173,7 +1173,7 @@ class TestFitting:
     async def test_a_change_of_scope_fits_the_tree_again(key: str, project: str):
         app = _fitting()
 
-        async with app.run_test(size=(100, 9)) as pilot:
+        async with app.run_test(size=(100, 10)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f")
             await pilot.pause(_PAINTED)
@@ -1196,7 +1196,7 @@ class TestFitting:
     async def test_the_every_project_command_fits_the_tree_again():
         app = _fitting()
 
-        async with app.run_test(size=(100, 9)) as pilot:
+        async with app.run_test(size=(100, 10)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f", ":", "g", "enter")
             await pilot.pause(_PAINTED)
@@ -1702,6 +1702,106 @@ class TestCommands:
         assert note == "asked for sweep"
 
     @staticmethod
+    async def test_capital_c_on_a_cast_fills_the_line_with_what_its_caster_said():
+        sent: list[WireMessage] = []
+        hub = Hub()
+        _ran(
+            hub,
+            "c1",
+            60,
+            components={"title": "fix --ci", "max_prs": 3, "base": "main"},
+            said=["max_prs", "title"],
+        )
+        app = _app(hub, sent)
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            _to(app, "c:c1")
+            await pilot.press("C")
+            await pilot.pause()
+            line = app.query_one("#command", Input).value
+            drafted = list(sent)
+            await pilot.press("enter")
+            await pilot.pause(_PAINTED)
+
+        assert line == "c sweep --title='fix --ci' --max-prs=3"
+        assert not drafted
+        assert sent == [
+            CastRequested(
+                project_root="/proj",
+                ritual="sweep",
+                components={"title": "fix --ci", "max_prs": "3"},
+            )
+        ]
+
+    @staticmethod
+    async def test_capital_c_on_a_ritual_fills_the_line_from_its_newest_cast():
+        hub = Hub()
+        _ran(hub, "c1", 7200, components={"max_prs": 1})
+        hub.apply(_hello("c2", "sweep").model_copy(update={"started_at": _NOW}))
+        hub.apply(
+            _hello("c3", "sweep").model_copy(
+                update={
+                    "started_at": _NOW + timedelta(seconds=1),
+                    "components": {"max_prs": 2},
+                }
+            )
+        )
+        app = _app(hub, [])
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            _to(app, "r:/proj/.git:sweep")
+            await pilot.press("C")
+            await pilot.pause()
+
+            line = app.query_one("#command", Input).value
+        assert line == "c sweep --max-prs=2"
+
+    @staticmethod
+    async def test_capital_c_on_another_projects_cast_turns_the_window_to_it():
+        sent: list[WireMessage] = []
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        hub.apply(
+            _hello("c2", "ci_watch", root="/trees/9").model_copy(
+                update={"project": "/other/.git"}
+            )
+        )
+        app = _app(hub, sent)
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("g")
+            await pilot.pause(_PAINTED)
+            _to(app, "c:c2")
+            await pilot.press("C", "enter")
+            await pilot.pause(_PAINTED)
+
+            scope = _text(app, "#scope")
+        assert scope == "1 running  (other)"
+        assert sent == [
+            CastRequested(project_root="/other", ritual="ci_watch", components={})
+        ]
+
+    @staticmethod
+    async def test_capital_c_on_a_project_says_what_can_be_cast_again():
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        app = _app(hub, [])
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            _to(app, "p:/proj/.git")
+            await pilot.press("C")
+            await pilot.pause()
+
+            note = _text(app, "#note")
+            shown = app.query_one("#command", Input).display
+        assert note == "only a ritual or a cast can be cast again"
+        assert not shown
+
+    @staticmethod
     async def test_a_line_that_means_nothing_says_what_does():
         app = _app(Hub(), [])
 
@@ -2086,7 +2186,7 @@ class TestTakingOver:
         async with app.run_test() as pilot:
             await _take(pilot)
             app.query_one("#log", Log).focus()
-            await pilot.press("t", "c")
+            await pilot.press("t", "C", "c")
             await pilot.pause(_PAINTED)
 
             typed = app.query_one("#answer", Input).value

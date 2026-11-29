@@ -25,7 +25,7 @@ from vekna.wire import (
 )
 
 from .cast_text import clock, counted, labelled, live, top_prompt
-from .commands import request_cast, send_answer
+from .commands import cast_again, request_cast, send_answer
 from .contents import (
     Entry,
     Reading,
@@ -74,7 +74,8 @@ _VIGILS_UNSAID = (
 def _hint(old: int = 0, *, every: bool = False) -> str:
     return (
         f"space open/fold · f fold all · H history{f' ({old})' if old else ''}"
-        " · w next asking · t take over · x cancel · s seen · : command"
+        " · w next asking · t take over · c/C cast · x cancel · s seen"
+        " · : command"
         f" · g/p scope{' · enter show alone' if every else ''} · q quit"
     )
 
@@ -357,6 +358,7 @@ class VeknaApp(App[None]):
         Binding("q", "quit", "quit"),
         Binding("colon", "command('')", "command"),
         Binding("c", "command('c ')", "cast"),
+        Binding("C", "cast_again", "cast again"),
         Binding("t", "take", "take over"),
         Binding("w", "next_waiting", "next waiting"),
         Binding("x", "cancel", "cancel"),
@@ -364,8 +366,8 @@ class VeknaApp(App[None]):
         Binding("s", "seen", "seen"),
         Binding("v", "vigils", "pause vigils"),
         Binding("H", "history", "history"),
-        Binding("g", "every", "every project"),
-        Binding("p", "home", "this project"),
+        Binding("g", "scope('g')", "every project"),
+        Binding("p", "scope('p')", "this project"),
         Binding("a", "command('a ')", "type an answer", show=False),
         Binding("escape", "close_command", show=False),
     ]
@@ -440,6 +442,23 @@ class VeknaApp(App[None]):
         line.cursor_position = len(prefix)
         line.focus()
 
+    # The command line filled in, never sent: enter casts, and the line can be
+    # edited first. `c` casts in the project the window is on, so the window
+    # turns to the project of the cast it copies.
+    def action_cast_again(self) -> None:
+        if self._locked():
+            return
+        entry = self._entry()
+        view = None if entry is None else entry.view
+        if entry is not None and entry.kind == "ritual":
+            view = entry.views[0]
+        if view is None:
+            self.say("only a ritual or a cast can be cast again")
+            return
+        if view.hello.project != self._scope.project:
+            self._turn_to(view.hello.project)
+        self.action_command(cast_again(view.hello))
+
     def action_close_command(self) -> None:
         if (view := self._taken()) is not None:
             self._leave(
@@ -448,16 +467,15 @@ class VeknaApp(App[None]):
             return
         self._close_line()
 
-    def action_every(self) -> None:
+    # `g` shows every project, and `p` the one the window was opened in.
+    def action_scope(self, key: str) -> None:
         if self._locked():
+            return
+        if key == "p":
+            self._turn_to(self._scope.opened.project)
             return
         self._scope.show(every=True)
         self.changed()
-
-    def action_home(self) -> None:
-        if self._locked():
-            return
-        self._turn_to(self._scope.opened.project)
 
     # On a project line, the window is on that project as if it had opened
     # there. On any other line enter does nothing.
@@ -624,10 +642,8 @@ class VeknaApp(App[None]):
         self.action_close_command()
         if typed.lower() in {"q", "quit"}:
             self.exit()
-        elif typed.lower() == "g":
-            self.action_every()
-        elif typed.lower() == "p":
-            self.action_home()
+        elif typed.lower() in {"g", "p"}:
+            self.action_scope(typed.lower())
         elif typed.lower() == "t":
             self.action_take()
         elif typed.lower().startswith("c "):
