@@ -2,6 +2,8 @@
 # so the daemon never imports the lexicon, and a rename on either side of that
 # string is invisible to the type checker. Only running the commands catches it.
 
+import subprocess
+import sys
 import textwrap
 
 import pytest
@@ -47,6 +49,17 @@ def _project(tmp_path, monkeypatch) -> None:
 
 @pytest.mark.usefixtures("_project")
 class TestEntry:
+    # A fresh interpreter, because other tests load discord.py into this one.
+    @staticmethod
+    def test_the_command_line_starts_without_loading_discord():
+        loads = "import sys, vekna.inits.cli; print('discord' in sys.modules)"
+
+        ran = subprocess.run(
+            [sys.executable, "-c", loads], check=True, capture_output=True, text=True
+        )
+
+        assert ran.stdout == "False\n"
+
     # Bare `vekna` is the daemon and blocks, so what is checked here is that
     # the tree is reachable — the daemon itself is exercised in test_daemon.py.
     @staticmethod
