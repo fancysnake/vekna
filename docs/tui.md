@@ -199,8 +199,9 @@ c pr_fix --pr=415
 ```
 
 The line holds only the flags that were typed for that cast, not the defaults
-the ritual filled in. On a cast of another project, `C` first turns the window
-to that project, because a cast runs in the project the window is on.
+the ritual filled in. A cast of another project runs in that project. The
+window turns to it after you press Enter. Esc closes the line and leaves the
+window where it was.
 
 `x` cancels the running cast under the cursor. The first `x` says which cast
 it will cancel. The second `x` cancels it.

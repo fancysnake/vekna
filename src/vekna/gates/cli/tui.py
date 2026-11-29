@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from time import monotonic
-from typing import ClassVar, Protocol
+from typing import ClassVar, Literal, Protocol
 from uuid import uuid4
 
 from textual import on
@@ -68,6 +68,8 @@ _VIGILS_UNSAID = (
     "the daemon did not say whether its vigils are paused: it is gone, or it"
     " predates pausing them"
 )
+# What `g` and `p` show: every project, or the one the window was opened in.
+_Shows = Literal["every", "opened"]
 
 
 # `old` is how many ended casts the history view holds.
@@ -75,7 +77,6 @@ def _hint(old: int = 0, *, every: bool = False) -> str:
     return (
         f"space open/fold · f fold all · H history{f' ({old})' if old else ''}"
         " · w next asking · t take over · c/C cast · x cancel · s seen"
-        " · : command"
         f" · g/p scope{' · enter show alone' if every else ''} · q quit"
     )
 
@@ -183,9 +184,12 @@ class _Scope:
     # may be a worktree or a directory inside the checkout.
     @property
     def root(self) -> str:
-        if self.project == self.opened.project:
+        return self.root_of(self.project)
+
+    def root_of(self, project: str) -> str:
+        if project == self.opened.project:
             return self.opened.root
-        return checkout(self.project)
+        return checkout(project)
 
     def turn_to(self, project: str) -> None:
         self.project = project
@@ -366,8 +370,8 @@ class VeknaApp(App[None]):
         Binding("s", "seen", "seen"),
         Binding("v", "vigils", "pause vigils"),
         Binding("H", "history", "history"),
-        Binding("g", "scope('g')", "every project"),
-        Binding("p", "scope('p')", "this project"),
+        Binding("g", "scope('every')", "every project"),
+        Binding("p", "scope('opened')", "this project"),
         Binding("a", "command('a ')", "type an answer", show=False),
         Binding("escape", "close_command", show=False),
     ]
@@ -385,6 +389,8 @@ class VeknaApp(App[None]):
             read=_Read(ignored=opened.ignored),
         )
         self._w = _Widgets()
+        # The project of the cast the command line copies, while it is open.
+        self._drafted: str | None = None
 
     @override
     def compose(self) -> ComposeResult:
@@ -441,23 +447,19 @@ class VeknaApp(App[None]):
         line.value = prefix
         line.cursor_position = len(prefix)
         line.focus()
+        self._drafted = None
 
     # The command line filled in, never sent: enter casts, and the line can be
-    # edited first. `c` casts in the project the window is on, so the window
-    # turns to the project of the cast it copies.
+    # edited first.
     def action_cast_again(self) -> None:
         if self._locked():
             return
         entry = self._entry()
-        view = None if entry is None else entry.view
-        if entry is not None and entry.kind == "ritual":
-            view = entry.views[0]
-        if view is None:
+        if entry is None or (view := entry.stands_for) is None:
             self.say("only a ritual or a cast can be cast again")
             return
-        if view.hello.project != self._scope.project:
-            self._turn_to(view.hello.project)
         self.action_command(cast_again(view.hello))
+        self._drafted = view.hello.project
 
     def action_close_command(self) -> None:
         if (view := self._taken()) is not None:
@@ -467,11 +469,10 @@ class VeknaApp(App[None]):
             return
         self._close_line()
 
-    # `g` shows every project, and `p` the one the window was opened in.
-    def action_scope(self, key: str) -> None:
+    def action_scope(self, shows: _Shows) -> None:
         if self._locked():
             return
-        if key == "p":
+        if shows == "opened":
             self._turn_to(self._scope.opened.project)
             return
         self._scope.show(every=True)
@@ -639,24 +640,34 @@ class VeknaApp(App[None]):
     @on(Input.Submitted, "#command")
     def _submit_command(self, event: Input.Submitted) -> None:
         typed = event.value.strip()
+        project = self._drafted or self._scope.project
         self.action_close_command()
         if typed.lower() in {"q", "quit"}:
             self.exit()
         elif typed.lower() in {"g", "p"}:
-            self.action_scope(typed.lower())
+            self.action_scope("every" if typed.lower() == "g" else "opened")
         elif typed.lower() == "t":
             self.action_take()
         elif typed.lower().startswith("c "):
-            self.say(
-                request_cast(
-                    typed=typed[2:], root=self._scope.root, send=self._daemon.send
-                )
-            )
+            self._request_cast(typed[2:], project=project)
         elif typed.lower().startswith("a "):
             self._answer(typed[2:].strip(), nothing=_NOTHING_WAITING)
         elif typed:
             self.say(f"{typed!r} means nothing here — {_hint()}")
         self.changed()
+
+    # `c` casts in the project the window is on, so a cast asked of another
+    # project turns the window to it. A refused line is never sent and turns
+    # nothing.
+    def _request_cast(self, typed: str, *, project: str) -> None:
+        root = self._scope.root_of(project)
+
+        def send(message: WireMessage) -> None:
+            self._daemon.send(message)
+            if project != self._scope.project:
+                self._turn_to(project)
+
+        self.say(request_cast(typed=typed, root=root, send=send))
 
     # A cleared tree highlights its hidden root, which is no line to stand on.
     # A terminal that reports the mouse keeps its own selection off, so what
@@ -784,6 +795,7 @@ class VeknaApp(App[None]):
         line = self._w.command
         line.value = ""
         line.display = False
+        self._drafted = None
         self._w.contents.focus()
 
     def _move_to(self, key: str) -> None:

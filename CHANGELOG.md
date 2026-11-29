@@ -15,8 +15,9 @@ when.
 
 - **`C` in the window casts a ritual again**: on a cast, the command line opens
   with its ritual and the flags it was cast with; on a ritual, with the flags
-  of its newest cast. Enter casts, and the line can be edited first. On a cast
-  of another project the window turns to that project first.
+  of its newest cast. Enter casts, and the line can be edited first. A cast of
+  another project runs in that project, and the window turns to it once Enter
+  has asked for the cast.
 
 ## [3.3.0] - 2026-11-29
 

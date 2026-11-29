@@ -1173,7 +1173,7 @@ class TestFitting:
     async def test_a_change_of_scope_fits_the_tree_again(key: str, project: str):
         app = _fitting()
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f")
             await pilot.pause(_PAINTED)
@@ -1196,7 +1196,7 @@ class TestFitting:
     async def test_the_every_project_command_fits_the_tree_again():
         app = _fitting()
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f", ":", "g", "enter")
             await pilot.pause(_PAINTED)
@@ -1782,6 +1782,35 @@ class TestCommands:
         assert scope == "1 running  (other)"
         assert sent == [
             CastRequested(project_root="/other", ritual="ci_watch", components={})
+        ]
+
+    @staticmethod
+    async def test_esc_after_capital_c_leaves_the_window_where_it_was():
+        sent: list[WireMessage] = []
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        hub.apply(
+            _hello("c2", "ci_watch", root="/trees/9").model_copy(
+                update={"project": "/other/.git"}
+            )
+        )
+        app = _app(hub, sent)
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("g")
+            await pilot.pause(_PAINTED)
+            _to(app, "c:c2")
+            await pilot.press("C", "escape")
+            await pilot.pause(_PAINTED)
+            scope = _text(app, "#scope")
+            # A line typed after the dropped one casts where the window is.
+            await pilot.press("c", *"nap", "enter")
+            await pilot.pause(_PAINTED)
+
+        assert scope == "2 running  (all projects)"
+        assert sent == [
+            CastRequested(project_root="/proj", ritual="nap", components={})
         ]
 
     @staticmethod

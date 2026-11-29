@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import cast
 
@@ -26,6 +27,30 @@ def _rite(rite_id: str, *, parent_id: str | None) -> RiteView:
             started_at=_NOW,
         )
     )
+
+
+class TestStandsFor:
+    @staticmethod
+    def test_a_ritual_line_stands_for_its_newest_cast_and_a_cast_line_for_its_own():
+        newest, older = (
+            CastView(
+                hello=CastHello(
+                    cast_id=cast_id,
+                    project_root="/proj",
+                    project="/proj/.git",
+                    ritual="demo",
+                    components={},
+                    started_at=_NOW,
+                )
+            )
+            for cast_id in ("c2", "c1")
+        )
+        ritual = replace(_bare("ritual"), views=(newest, older))
+        line = replace(_bare("cast"), view=older)
+
+        assert ritual.stands_for is newest
+        assert line.stands_for is older
+        assert _bare("project").stands_for is None
 
 
 class TestHead:
