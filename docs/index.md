@@ -21,6 +21,11 @@ The one below fits on a screen because it is an introduction; a ritual in daily
 use is a package with a test suite. What stays true at any size is that the
 control flow is yours to read.
 
+vekna is in active development, and its API can change between releases.
+The [changelog](https://github.com/fancysnake/vekna/blob/main/CHANGELOG.md)
+names each change. Where it can, an interface is deprecated for a release
+before it goes.
+
 ## Install
 
 ```bash

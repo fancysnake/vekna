@@ -11,28 +11,28 @@ when.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-11-29
+
 ### Added
 
 - **`v` in the window pauses the vigils**: no vigil starts a cast, the casts
   that run carry on, and every window says `vigils paused` until `v` lets
   them cast again. Pause, wait until no cast runs or waits queued, then
-  `vekna stop`. A new daemon starts with its vigils casting.
+  `vekna stop`. A daemon starts with its vigils casting.
 - **Config edits count while vekna runs**: the daemon reads `[discord]` and
-  its token file again every few seconds and reconnects when they change, so
-  `vekna stop` after an edit is no longer needed. An open window reads
-  `[window] history_after` the same way. `[circle]` and `[vigil]` already were
-  read on each use.
-- **A cast's hello names the flags it was given**, in `said`. A started cast
-  records every component, its defaults too, and until now nothing told the
-  two apart. A cast carried on with `--resume` keeps the names. A hello from
-  an older vekna has no `said`, and every component it holds counts as given.
+  its token file again every few seconds and reconnects when they change,
+  with no `vekna stop`. An open window reads `[window] history_after` the
+  same way.
+- **A cast's hello names the flags it was given**, in `said`. A cast carried
+  on with `--resume` keeps the names. A hello from an older vekna has no
+  `said`, and every component it holds counts as given.
 - **A rite's line in the window says what its call was given**: the command a
   `shell` ran, the prompt an agent got, cut to one line. `RiteStarted` carries
   it as the optional `summary`.
 - **The window shows the output of every rite**: a step shows what the rites
   under it wrote, a cast what all its rites wrote, each under its rite's name.
-- **`shell(stream=False)` output shows in the window.** It still stays off the
-  terminal that follows the cast: `RiteDelta` carries it marked `quiet`, and
+- **`shell(stream=False)` output shows in the window** and stays off the
+  terminal that follows the cast. `RiteDelta` carries it marked `quiet`, and
   `emit_delta(text, quiet=True)` is how a medium writes it.
 - **Enter on a project in the window** shows that project alone, from the
   every-project view of `g`. `c` then casts in the main checkout of that
@@ -43,32 +43,35 @@ when.
   question for every answer it can give, 👍 and ❌ for yes and no and 1️⃣ to 🔟
   for options, and a tap on one is the answer. `decide(reactions={"fix":
   "🔧"})` names a ritual's own emoji for an answer. A bot set up before this
-  needs the Add Reactions permission; without it questions are still posted
-  and answered in words.
+  release needs the Add Reactions permission; without it questions are still
+  posted and answered in words.
 - **`decide` takes `options` beside `free=True`**: the options are suggestions.
   A number or a reaction picks one, any other text is the answer, and the
   answer is a `str`.
 
 ### Changed
 
-- **`Channel.decide` takes one `Question`**: a channel of your own now reads
-  the prompt, options, free text and reactions off that value. `vekna.trial`'s
-  `Asked` is the same type.
-- **Remembering and bounding across runs, written down**: `docs/rituals.md`
-  and the ritual-scribe skill now teach a label as the memory of work a
-  listing cannot show, a retry budget for each step kept with the item, and
-  the step count behind a `max_steps` or `max_visits` cap. `cover_diff`,
-  `merge_ready` and `ci_watch` carry that count beside their caps.
-  `cover_diff` now sets `max_steps=32`. The command line refuses a `--bound`
-  over 15 for `cover_diff` and `merge_ready`, and a `--fixes` over 30 for
-  `ci_watch`.
-- **A ritual that outgrows its file, written down**: `docs/examples.md` now
-  shows the split by role, with cabinet's `heal` as the example, and what one
-  payload model carried by every step costs: a class for each step and a
-  rebuild at each hop.
-- **A finished cast stays live in the window while a cast it queued still
-  goes**: its line shows `◷` and `@now` in place of `✓` and the slot it began
-  in. A cast that failed keeps `✗` and its slot.
+- **A channel's `decide` takes one `Question`**, which carries the prompt,
+  options, free text and reactions. `vekna.trial`'s `Asked` is the same type.
+- **`cover_diff` and `merge_ready` refuse a `--bound` over 15**, and `ci_watch`
+  a `--fixes` over 30. These are vekna's own rituals in `src/rituals`, which
+  the package does not install. `cover_diff` sets `max_steps=32`.
+- **An ended cast in the window's tree says the time it began**, `14:32`, or
+  `Nov 27 14:32` when it did not begin today, where it said a slot (`@<1h`).
+  The slot still cuts a streak.
+- **A cast that another cast queued is under its own ritual in the window's
+  tree**, with its time, and no longer under the cast that queued it. A streak
+  (`x8`) folds by the cast's own status, not by what it queued. The right page
+  still says `queued by`.
+- **`ritual-scribe`** teaches a label as the memory of work a listing cannot
+  show, a retry budget for each step kept with the item, and the step count
+  behind a `max_steps` or `max_visits` cap.
+
+### Deprecated
+
+- **`current_rite().channel.decide(prompt=..., options=..., free=...)`** warns
+  with `DeprecationWarning` and still asks. Pass one `Question`; the keywords
+  go in the next major release.
 
 ### Fixed
 
@@ -1323,7 +1326,8 @@ describes code that still exists.
 [semantic versioning]: https://semver.org/spec/v2.0.0.html
 
 <!-- Versions -->
-[unreleased]: https://github.com/fancysnake/vekna/compare/v3.1.0...HEAD
+[unreleased]: https://github.com/fancysnake/vekna/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/fancysnake/vekna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/fancysnake/vekna/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/fancysnake/vekna/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/fancysnake/vekna/compare/v1.3.0...v2.0.0

@@ -2,7 +2,14 @@ import asyncio
 import contextlib
 import traceback
 from collections import Counter
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Generator,
+    Iterable,
+    Sequence,
+)
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -10,6 +17,7 @@ from itertools import starmap
 from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, JsonValue
+from typing_extensions import deprecated
 
 from vekna.lexicon._mills._annotations import _failed_of, _failure_of, _own_attribute
 from vekna.lexicon._mills.ledger import Ledger
@@ -20,6 +28,7 @@ from vekna.lexicon._pacts import (
     Done,
     ErrorInfo,
     FocusMissingError,
+    Question,
     RiteBegan,
     RiteEnded,
     RiteEvent,
@@ -352,13 +361,57 @@ class SessionBook:
             self._named[name] = session_id
 
 
+# `stacklevel=2` names the line that called `decide`, not `decide`.
+@deprecated("decide(prompt=...) is deprecated: pass one Question", stacklevel=2)
+def _asked_in_keywords() -> None:
+    pass
+
+
+# The channel a rite reaches. `decide(prompt=..., options=..., free=...)` is the
+# call a medium written before `Question` makes: it is asked, with a warning,
+# until the next major release.
+class RiteChannel(Channel):
+    def __init__(self, inner: Channel) -> None:
+        self._inner = inner
+
+    @property
+    def attended(self) -> bool:
+        return self._inner.attended
+
+    @attended.setter
+    def attended(self, value: bool) -> None:
+        self._inner.attended = value
+
+    async def decide(
+        self,
+        question: Question | None = None,
+        *,
+        prompt: str | None = None,
+        options: Sequence[str] | None = None,
+        free: bool = False,
+    ) -> str:
+        if question is not None and prompt is None and options is None and not free:
+            return await self._inner.decide(question)
+        if question is not None or prompt is None:
+            msg = "decide() takes one Question, or the keywords of one"
+            raise TypeError(msg)
+        _asked_in_keywords()
+        return await self._inner.decide(
+            Question(
+                prompt=prompt,
+                options=None if options is None else tuple(options),
+                free=free,
+            )
+        )
+
+
 # One book per cast: `_rite` rebuilds the context with `replace`, which copies
 # the reference, so every rite under a cast shares the book and no cast sees
 # another's.
 @dataclass(frozen=True, kw_only=True)
 class RiteContext:
     grimoire: Grimoire
-    channel: Channel
+    channel: RiteChannel
     parent_id: str | None = None
     outcome: RiteOutcome = field(default_factory=RiteOutcome)
     sessions: SessionBook = field(default_factory=SessionBook)
@@ -513,7 +566,7 @@ def cast_context(
     *, grimoire: Grimoire, channel: Channel, ledger: Ledger | None = None
 ) -> Generator[None]:
     token = _current_rite.set(
-        RiteContext(grimoire=grimoire, channel=channel, ledger=ledger)
+        RiteContext(grimoire=grimoire, channel=RiteChannel(channel), ledger=ledger)
     )
     try:
         yield

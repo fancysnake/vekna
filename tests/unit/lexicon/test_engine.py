@@ -30,6 +30,7 @@ from vekna.lexicon._links.unattended import UnattendedChannel
 from vekna.lexicon._mills.engine import (
     FocusSlot,
     Grimoire,
+    RiteChannel,
     SessionBook,
     cast_context,
     emit_delta,
@@ -38,7 +39,7 @@ from vekna.lexicon._mills.engine import (
     recovery_for,
     run_cast,
 )
-from vekna.lexicon._pacts import RiteBegan, RiteEnded, RiteStreamed
+from vekna.lexicon._pacts import Channel, RiteBegan, RiteEnded, RiteStreamed
 
 
 def _fixed_clock() -> datetime:
@@ -432,6 +433,49 @@ async def ask(_: Ask) -> Done[None]:
     return Done(None)
 
 
+class Heard(Channel):
+    def __init__(self) -> None:
+        self.questions: list[Question] = []
+
+    async def decide(self, question: Question) -> str:
+        self.questions.append(question)
+        return "yes"
+
+
+async def _asked_in_keywords(channel: Channel, **keywords: object) -> str:
+    return await RiteChannel(channel).decide(**keywords)
+
+
+class AskInKeywords(BaseModel):
+    pass
+
+
+@step
+async def ask_in_keywords(_: AskInKeywords) -> Done[None]:
+    await current_rite().channel.decide(prompt="merge #74 now?", options=["yes"])
+    return Done(None)
+
+
+@step
+def unasked_keywords(failure: Failure[AskInKeywords]) -> Done[Report]:
+    return Done(Report(attempts=failure.attempt, message=failure.error.message))
+
+
+class AskTwice(BaseModel):
+    pass
+
+
+@step
+async def ask_twice(_: AskTwice) -> Done[None]:
+    await current_rite().channel.decide(Question(prompt="one"), prompt="two")
+    return Done(None)
+
+
+@step
+def unasked_twice(failure: Failure[AskTwice]) -> Done[Report]:
+    return Done(Report(attempts=failure.attempt, message=failure.error.message))
+
+
 @step
 def unasked(failure: Failure[Ask]) -> Done[Report]:
     return Done(Report(attempts=failure.attempt, message=failure.error.message))
@@ -580,6 +624,68 @@ class TestFailureRouting:
         assert result == Report(
             attempts=1, message="unattended cast refused to ask: merge #74 now?"
         )
+
+    @staticmethod
+    def test_a_prompt_asked_in_keywords_is_asked_and_warns():
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            result, _ = _cast(AskInKeywords(), channel=UnattendedChannel())
+
+        assert result == Report(
+            attempts=1, message="unattended cast refused to ask: merge #74 now?"
+        )
+
+    @staticmethod
+    def test_keywords_reach_the_channel_as_one_question():
+        heard = Heard()
+
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            answer = asyncio.run(
+                _asked_in_keywords(
+                    heard, prompt="merge?", options=["yes", "no"], free=True
+                )
+            )
+
+        assert answer == "yes"
+        assert heard.questions == [
+            Question(prompt="merge?", options=("yes", "no"), free=True)
+        ]
+
+    @staticmethod
+    def test_a_prompt_alone_in_keywords_is_a_yes_or_no_question():
+        heard = Heard()
+
+        with pytest.warns(DeprecationWarning, match="one Question"):
+            asyncio.run(_asked_in_keywords(heard, prompt="merge?"))
+
+        assert heard.questions == [Question(prompt="merge?")]
+
+    @staticmethod
+    def test_a_question_beside_keywords_is_refused():
+        result, _ = _cast(AskTwice(), channel=UnattendedChannel())
+
+        assert result == Report(
+            attempts=1, message="decide() takes one Question, or the keywords of one"
+        )
+
+    @staticmethod
+    @pytest.mark.parametrize("setting", [{"options": ["yes"]}, {"free": True}])
+    def test_a_question_beside_a_setting_is_refused_unasked(setting):
+        heard = Heard()
+
+        with pytest.raises(TypeError, match="one Question, or the keywords of one"):
+            asyncio.run(
+                _asked_in_keywords(heard, question=Question(prompt="one"), **setting)
+            )
+
+        assert not heard.questions
+
+    @staticmethod
+    def test_attended_set_on_a_rite_channel_reaches_the_channel_under_it():
+        channel = UnattendedChannel()
+
+        RiteChannel(channel).attended = True
+
+        assert channel.attended is True
 
     @staticmethod
     def test_the_unattended_channel_names_the_prompt_it_refused():

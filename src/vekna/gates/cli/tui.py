@@ -123,13 +123,18 @@ class ToDaemon:
     set_vigils_paused: _SetVigilsPaused
 
 
+def _wall_clock() -> datetime:
+    return datetime.now(UTC)
+
+
 # What the window reads that the daemon does not send it: the branch a tree is
-# on, and its own config as it reads now, which is how long after it ended a
-# cast moves to the history view and what would not read.
+# on, its own config as it reads now, which is how long after it ended a cast
+# moves to the history view and what would not read, and the time.
 @dataclass(frozen=True)
 class Outside:
     branch_of: Callable[[str], Awaitable[str | None]]
     history_after: Callable[[], Awaitable[tuple[timedelta, str]]]
+    now: Callable[[], datetime] = _wall_clock
 
 
 # What a window is opened with: its project, the directory a ritual started
@@ -473,7 +478,7 @@ class VeknaApp(App[None]):
         if self._locked():
             return
         reading = self._view.reading
-        now = datetime.now(UTC)
+        now = self._outside.now()
         if not reading.history and not any(
             historic(view, reading, now) for view in self._listed()
         ):
@@ -499,7 +504,7 @@ class VeknaApp(App[None]):
     def action_fold_all(self) -> None:
         reading = self._view.reading
         reading.toggled = folded_all(
-            casts=self._listed(), reading=reading, now=datetime.now(UTC)
+            casts=self._listed(), reading=reading, now=self._outside.now()
         )
         self.changed()
 
@@ -830,7 +835,7 @@ class VeknaApp(App[None]):
         self._view.dirty = False
         taken = self._taken()
         listed = self._listed()
-        now = datetime.now(UTC)
+        now = self._outside.now()
         where = "all projects" if self._scope.every else named(self._scope.project)
         self._w.foot.scope.update(f"{counted(listed) or 'no casts'}  ({where})")
         reading = self._view.reading

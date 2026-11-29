@@ -8,9 +8,8 @@ from vekna.pacts.casts import CastView, Prompt, RiteStatus, RiteView
 from vekna.wire import SHORT_ID, CastHello, allowed_answers
 
 from .cast_text import (
-    NOW,
     Word,
-    ago,
+    began,
     carried,
     clipped,
     clock,
@@ -98,7 +97,7 @@ def tally(counts: Counts) -> Text:
     return text
 
 
-# A cast line says how long ago it began, in the history view when it ended.
+# A cast line says when it began, in the history view when it ended.
 # `here` is the project a ritual started from the window runs in, marked among
 # every project; none while the window shows that project alone.
 def line_text(
@@ -110,7 +109,7 @@ def line_text(
     elif entry.kind == "more":
         text = Text("…", "dim")
     elif view is not None:
-        text = _cast_label(entry, view, now=now, history=history)
+        text = _cast_label(view, now=now, history=history)
         if len(entry.streak) > 1:
             text.append(f"  x{len(entry.streak)}", "dim")
     else:
@@ -123,32 +122,22 @@ def line_text(
     if (entry.folded and entry.kind != "cast") or entry.kind == "project":
         text.append_text(tally(entry.counts))
     # The tree gives an arrow only to a line with lines under it, which a
-    # folded cast keeps for the casts it queued, so the fold says so itself.
+    # fold has none of, so the fold says so itself.
     if entry.folded:
         text = Text("▸ ") + text
     return text
-
-
-# A cast under the cast that queued it says its ritual, which no line above it
-# does; any other says when it began, and now while a cast it queued still goes.
-def _cast_said(entry: Entry, view: CastView, now: datetime, *, history: bool) -> str:
-    if history:
-        return _ended_said(view)
-    if entry.nested:
-        return view.hello.ritual
-    return NOW if entry.on_queued else ago(view, now)
 
 
 def _ended_said(view: CastView) -> str:
     return f"{ended(view).astimezone():%H:%M}  {view.hello.ritual}"
 
 
-def _cast_label(entry: Entry, view: CastView, *, now: datetime, history: bool) -> Text:
-    waits = entry.on_queued and not history
+def _cast_label(view: CastView, *, now: datetime, history: bool) -> Text:
+    said = _ended_said(view) if history else began(view, now)
     text = Text.assemble(
-        _look(view, _CAST_LOOK["on child"]) if waits else _cast_glyph(view),
+        _cast_glyph(view),
         " ",
-        (_cast_said(entry, view, now, history=history), _ASKS if view.waiting else ""),
+        (said, _ASKS if view.waiting else ""),
         (f"  {view.hello.cast_id[:SHORT_ID]}", "dim"),
     )
     if view.waiting:
@@ -244,7 +233,7 @@ def _ritual_head(entry: Entry, now: datetime) -> Text:
     for view in entry.views:
         text.append("\n")
         text.append_text(_cast_glyph(view))
-        text.append(f" {ago(view, now):<9} {view.hello.cast_id[:SHORT_ID]}  ")
+        text.append(f" {began(view, now):<12} {view.hello.cast_id[:SHORT_ID]}  ")
         text.append(f"{word(view):<10} {elapsed(view, now):>7}  ", "dim")
         text.append(_flags(view.hello))
     return text

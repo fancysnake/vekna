@@ -37,7 +37,7 @@ A cast is one line. The glyph says its state:
 | --- | --- |
 | `▶` | runs |
 | `⏸` | waits on your answer |
-| `◷` | waits on a cast it queued, or finished while one still goes |
+| `◷` | waits on a cast it queued |
 | `↻` | recovers from a step that raised |
 | `…` | is queued and not started yet |
 | `✓` | finished |
@@ -45,20 +45,20 @@ A cast is one line. The glyph says its state:
 | `⚠` | lost its connection; `vekna cast --continue` carries it on |
 
 A running cast shows `…` and the rite it is on now. A cast shows `@now` while
-it lives, and while a cast it queued still goes after it finished. Once it
-ended, it shows the slot it began in: `@<1h`, `@<3h`, `@<6h`,
-`@<12h`, `@<1d`, then `@2d ago`.
+it lives. Once it ended, it shows the time it began: `14:32`, or
+`Nov 27 14:32` when it did not begin today.
 
 A ritual line holds the casts that still run or ask. A cast that ended moves
 under the `finished` line of its project, which lists every ended cast by
-ritual. A cast that another cast queued hangs under that cast and says its
-ritual. A cast line says no argument: the right page has them.
+ritual. A cast that another cast queued is under its own ritual, like any
+other cast: the right page says which cast queued it. A cast line says no
+argument: the right page has them.
 
 A cast that ended like the cast before it is not drawn. It has the same ritual
-and arguments, it began in the same slot, and its status is the same, as are
-the statuses of the casts it queued. The newest cast of the streak stands for
-it and says how long it is: `x8`. A slot is one line unless a cast in it
-failed.
+and arguments, it began in the same slot of age (under a minute; under 1, 3, 6,
+12 or 24 hours; or the same count of days), and its status is the same. The
+newest cast of the streak stands for it and says how long it is: `x8`. A slot
+is one line unless a cast in it failed.
 
 The line of the project counts its casts by state: `shop (1 running, 1
 waiting, 1 failed)`. The bottom line counts them in the same words and the same
