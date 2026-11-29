@@ -390,7 +390,7 @@ class RiteChannel(Channel):
         options: Sequence[str] | None = None,
         free: bool = False,
     ) -> str:
-        if question is not None and prompt is None:
+        if question is not None and prompt is None and options is None and not free:
             return await self._inner.decide(question)
         if question is not None or prompt is None:
             msg = "decide() takes one Question, or the keywords of one"

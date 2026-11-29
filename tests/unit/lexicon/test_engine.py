@@ -668,6 +668,18 @@ class TestFailureRouting:
         )
 
     @staticmethod
+    @pytest.mark.parametrize("setting", [{"options": ["yes"]}, {"free": True}])
+    def test_a_question_beside_a_setting_is_refused_unasked(setting):
+        heard = Heard()
+
+        with pytest.raises(TypeError, match="one Question, or the keywords of one"):
+            asyncio.run(
+                _asked_in_keywords(heard, question=Question(prompt="one"), **setting)
+            )
+
+        assert not heard.questions
+
+    @staticmethod
     def test_attended_set_on_a_rite_channel_reaches_the_channel_under_it():
         channel = UnattendedChannel()
 
