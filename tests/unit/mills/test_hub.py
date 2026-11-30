@@ -1350,7 +1350,7 @@ class TestRecalled:
 
     @staticmethod
     def test_a_log_cut_before_its_goodbye_ends_as_its_record_says():
-        record = RunRecord(hello=_hello(), status="ok")
+        record = RunRecord(hello=_hello(), status="ok", result={"merged": 3})
 
         found = recalled(record, _cut(_hello(), _started()))
 
@@ -1358,7 +1358,9 @@ class TestRecalled:
         view, cut = found
         assert cut == "line 3: cut mid-frame"
         assert list(view.rites) == ["r1"]
-        assert view.ended == CastGoodbye(cast_id="c1", status="ok", seen=True)
+        assert view.ended == CastGoodbye(
+            cast_id="c1", status="ok", result={"merged": 3}, seen=True
+        )
 
     @staticmethod
     def test_a_record_with_no_log_is_still_a_cast():
