@@ -1336,7 +1336,7 @@ class TestRecalled:
         record = RunRecord(hello=_hello(), status="error", detail="exit 2")
         events = [_hello(), _started(), CastGoodbye(cast_id="c1", status="error")]
 
-        [view], cut = recalled([record], lambda _: events)
+        [view], cut = recalled([record], {"c1": events}.__getitem__)
 
         assert not cut
         assert list(view.rites) == ["r1"]
@@ -1380,6 +1380,15 @@ class TestRecalled:
         record = RunRecord(hello=_hello(), status=status)
 
         assert recalled([record], lambda _: [_hello()]) == ([], [])
+
+    @staticmethod
+    def test_a_cast_listed_after_a_running_one_is_still_recalled():
+        running = RunRecord(hello=_hello(), status="running")
+        ended = RunRecord(hello=_hello(), status="ok")
+
+        [view], _ = recalled([running, ended], lambda _: [_hello()])
+
+        assert view.status == "ok"
 
 
 class TestRecall:
