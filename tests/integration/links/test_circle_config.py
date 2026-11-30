@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from vekna.links.circle_config import ConfigLimits
+from vekna.links.circle_config import KEPT_CASTS, ConfigLimits, kept_casts
 from vekna.pacts.circle import DEFAULT_PROCESSES, DEFAULT_WORKTREES
 
 _MINE = 8
@@ -115,6 +115,31 @@ class TestTotal:
 
         assert ConfigLimits().total() == _MINE
         assert not caplog.records
+
+
+@pytest.mark.usefixtures("config")
+class TestKeptCasts:
+    @staticmethod
+    def test_two_hundred_unless_the_user_says(caplog: pytest.LogCaptureFixture):
+        assert kept_casts() == KEPT_CASTS
+        assert not caplog.records
+
+    @staticmethod
+    def test_the_user_s_config_sets_it(config: Path, caplog: pytest.LogCaptureFixture):
+        config.write_text(f"[circle]\nkept_casts = {_MINE}\n", encoding="utf-8")
+
+        assert kept_casts() == _MINE
+        assert not caplog.records
+
+    @staticmethod
+    def test_a_count_below_one_is_named_and_the_default_stands(
+        config: Path, caplog: pytest.LogCaptureFixture
+    ):
+        config.write_text("[circle]\nkept_casts = 0\n", encoding="utf-8")
+
+        assert kept_casts() == KEPT_CASTS
+        [warned] = _warned(caplog)
+        assert "kept_casts" in warned
 
 
 @pytest.mark.usefixtures("config")

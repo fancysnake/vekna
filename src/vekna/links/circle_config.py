@@ -25,6 +25,7 @@ class _Circle(BaseModel):
     coding: PositiveInt | None = None
     total_processes: PositiveInt | None = None
     vigil_processes: PositiveInt | None = None
+    kept_casts: PositiveInt | None = None
 
 
 # Only `[circle]` is the daemon's; every other table is the cast's to read.
@@ -80,6 +81,18 @@ class ConfigLimits(Limits):
         return max(self.total() - 1, 1) if found is None else found
 
 
+# How many ended casts the journal keeps when nothing says otherwise.
+KEPT_CASTS = 200
+
+
+# The machine's: one journal holds every project's casts.
+def kept_casts() -> int:
+    found = _first(
+        read_user_layers(table="circle", model=_File), lambda circle: circle.kept_casts
+    )
+    return KEPT_CASTS if found is None else found
+
+
 def _nearest(directory: Path, key: Callable[[_Circle], _T | None]) -> _T | None:
     found = read_layers(directory=directory, table="circle", model=_File)
     return _first(found, key)
@@ -95,7 +108,7 @@ def _first(found: TableRead[_File], key: Callable[[_Circle], _T | None]) -> _T |
 
 
 # What only the user's top-level `[circle]` may set: each is the machine's.
-MACHINE_KEYS = ("coding", "total_processes", "vigil_processes")
+MACHINE_KEYS = ("coding", "total_processes", "vigil_processes", "kept_casts")
 
 
 def circle_problems(directory: Path) -> list[str]:
