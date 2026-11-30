@@ -18,7 +18,7 @@ from click.testing import CliRunner, Result
 from typing_extensions import override
 
 from tests.conftest import end_spawned_casts, versioned
-from vekna.inits.cli import init_command, tui_window, window
+from vekna.inits.cli import init_command, recall_past, tui_window, window
 from vekna.inits.daemon import CLI_MODULE, _look, serve_daemon, stop_daemon
 from vekna.lexicon._inits import _FOLLOWING, _LEFT, _drive
 from vekna.lexicon._links.follow import DAEMON_WENT
@@ -63,6 +63,7 @@ from vekna.wire import (
     WireMessage,
     default_state_root,
     encode_frame,
+    events_log,
     mark_seen,
     project_of,
     read_frames,
@@ -284,6 +285,61 @@ class TestTheView:
 
 
 @pytest.mark.asyncio
+class TestPastCasts:
+    @staticmethod
+    async def test_an_ended_cast_is_recalled_seen_and_a_running_one_is_not(
+        tmp_path: Path,
+    ):
+        journal = Journal(tmp_path / "runs")
+        journal.record(_hello("c1"))
+        journal.record(_started("c1"))
+        journal.record(CastGoodbye(cast_id="c1", status="error", detail="exit 2"))
+        journal.record(_hello("c2"))
+        hub = Hub()
+
+        cut = await recall_past(hub, journal)
+
+        assert cut == 0
+        assert list(hub.casts) == ["c1"]
+        assert list(hub.casts["c1"].rites) == ["r1"]
+        assert hub.casts["c1"].ended == CastGoodbye(
+            cast_id="c1", status="error", detail="exit 2", seen=True
+        )
+
+    @staticmethod
+    async def test_a_log_cut_short_is_counted_and_what_landed_is_recalled(
+        tmp_path: Path,
+    ):
+        journal = Journal(tmp_path / "runs")
+        journal.record(_hello("c1"))
+        journal.record(_started("c1"))
+        journal.record(CastGoodbye(cast_id="c1", status="ok"))
+        with events_log(tmp_path / "runs", "c1").open("ab") as log:
+            log.write(b'{"kind": "nonsense"}\n')
+        hub = Hub()
+
+        cut = await recall_past(hub, journal)
+
+        assert cut == 1
+        assert list(hub.casts["c1"].rites) == ["r1"]
+
+    @staticmethod
+    async def test_a_cast_the_window_already_holds_is_left_as_the_daemon_said_it(
+        tmp_path: Path,
+    ):
+        journal = Journal(tmp_path / "runs")
+        journal.record(_hello("c1"))
+        journal.record(CastGoodbye(cast_id="c1", status="error"))
+        hub = Hub()
+        hub.apply(_hello("c1"))
+        hub.apply(CastGoodbye(cast_id="c1", status="error"))
+
+        await recall_past(hub, journal)
+
+        assert not hub.casts["c1"].seen
+
+
+@pytest.mark.asyncio
 class TestProjects:
     @staticmethod
     async def test_the_view_opens_on_its_own_project_and_g_shows_every_one(
@@ -418,6 +474,41 @@ class TestPeers:
         assert await asyncio.wait_for(tui_window(headless=True), timeout=10) == 0
         assert "the view stopped: 1 validation error" in capsys.readouterr().err
         server.close()
+
+    @staticmethod
+    async def test_the_drawn_window_opens_over_a_journal_of_past_casts(
+        socket_path: Path,
+    ):
+        runs = socket_path.parent / "runs"
+        journal = Journal(runs)
+        journal.record(_hello("c0"))
+        journal.record(CastGoodbye(cast_id="c0", status="error"))
+        with events_log(runs, "c0").open("ab") as events:
+            events.write(b'{"kind": "nonsense"}\n')
+        log = socket_path.parent / "debug.log"
+        async with _served(socket_path, debug=log) as host:
+            peer = asyncio.create_task(tui_window(headless=True))
+            await _eventually(lambda: log.exists() and "attached" in log.read_text())
+
+        assert await asyncio.wait_for(peer, timeout=10) == 0
+        assert await host == 0
+
+    @staticmethod
+    async def test_the_drawn_window_opens_over_a_journal_it_cannot_read(
+        socket_path: Path,
+    ):
+        runs = socket_path.parent / "runs"
+        journal = Journal(runs)
+        journal.record(_hello("c0"))
+        journal.record(CastGoodbye(cast_id="c0", status="ok"))
+        events_log(runs, "c0").chmod(0)
+        log = socket_path.parent / "debug.log"
+        async with _served(socket_path, debug=log) as host:
+            peer = asyncio.create_task(tui_window(headless=True))
+            await _eventually(lambda: log.exists() and "attached" in log.read_text())
+
+        assert await asyncio.wait_for(peer, timeout=10) == 0
+        assert await host == 0
 
     @staticmethod
     async def test_the_drawn_window_opens_with_debug_asked_too_late(socket_path: Path):

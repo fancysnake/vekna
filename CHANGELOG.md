@@ -18,6 +18,10 @@ when.
   of its newest cast. Enter casts, and the line can be edited first. A cast of
   another project runs in that project, and the window turns to it once Enter
   has asked for the cast.
+- **The window holds past casts**: every ended cast the journal still has is
+  in the tree or the history view, by its age, with its rites and their
+  output. A daemon restart no longer empties the window. A failure from before
+  the daemon started counts as seen.
 
 ## [3.3.0] - 2026-11-29
 

@@ -6,7 +6,7 @@ from typing import cast as as_type
 import pytest
 from pydantic import BaseModel
 
-from vekna.mills.hub import Hub, replayed
+from vekna.mills.hub import Hub, recalled, replayed
 from vekna.pacts.routing import Routed, Surface
 from vekna.wire import (
     AltarRequested,
@@ -21,6 +21,7 @@ from vekna.wire import (
     CastRefused,
     CastRequested,
     CastSeen,
+    CastStatus,
     CodingSlotRequested,
     DecideClaimed,
     DecideReleased,
@@ -34,6 +35,7 @@ from vekna.wire import (
     RiteDelta,
     RiteFinished,
     RiteStarted,
+    RunRecord,
     TreeBlocked,
     TreeFreed,
     VigilsRequested,
@@ -1326,3 +1328,72 @@ class TestVigils:
     @staticmethod
     def test_a_window_s_hub_keeps_no_vigils_to_pause():
         assert Hub().vigils(VigilsRequested(pause=True)) == VigilsState(paused=False)
+
+
+class TestRecalled:
+    @staticmethod
+    def test_a_failed_cast_reads_back_ended_seen_with_its_rites():
+        record = RunRecord(hello=_hello(), status="error", detail="exit 2")
+
+        found = recalled(
+            record, [_hello(), _started(), CastGoodbye(cast_id="c1", status="error")]
+        )
+
+        assert found is not None
+        view, cut = found
+        assert cut is None
+        assert list(view.rites) == ["r1"]
+        assert view.ended == CastGoodbye(
+            cast_id="c1", status="error", detail="exit 2", seen=True
+        )
+        assert view.status == "error"
+
+    @staticmethod
+    def test_a_log_cut_before_its_goodbye_ends_as_its_record_says():
+        record = RunRecord(hello=_hello(), status="ok")
+
+        found = recalled(record, _cut(_hello(), _started()))
+
+        assert found is not None
+        view, cut = found
+        assert cut == "line 3: cut mid-frame"
+        assert list(view.rites) == ["r1"]
+        assert view.ended == CastGoodbye(cast_id="c1", status="ok", seen=True)
+
+    @staticmethod
+    def test_a_record_with_no_log_is_still_a_cast():
+        found = recalled(RunRecord(hello=_hello(), status="disconnected"), [])
+
+        assert found is not None
+        assert found[0].hello == _hello()
+        assert found[0].status == "disconnected"
+
+    @staticmethod
+    @pytest.mark.parametrize("status", ["queued", "running"])
+    def test_a_cast_with_no_end_on_its_record_is_the_daemons(status: CastStatus):
+        assert recalled(RunRecord(hello=_hello(), status=status), [_hello()]) is None
+
+
+class TestRecall:
+    @staticmethod
+    def test_a_recalled_cast_is_held():
+        hub = Hub()
+        found = recalled(RunRecord(hello=_hello(), status="ok"), [_hello()])
+        assert found is not None
+
+        hub.recall(found[0])
+
+        assert hub.casts == {"c1": found[0]}
+
+    @staticmethod
+    def test_a_cast_the_hub_holds_stands():
+        hub = Hub()
+        hub.apply(_hello())
+        hub.apply(_started())
+        found = recalled(RunRecord(hello=_hello(), status="ok"), [_hello()])
+        assert found is not None
+
+        hub.recall(found[0])
+
+        assert hub.casts["c1"].ended is None
+        assert list(hub.casts["c1"].rites) == ["r1"]

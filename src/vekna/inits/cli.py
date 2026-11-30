@@ -35,7 +35,8 @@ from vekna.links.terminal import Terminal
 from vekna.links.vigil_config import vigil_problems
 from vekna.links.window_config import history_after, window_problems
 from vekna.links.worktrees import branch_of
-from vekna.mills.hub import Hub, replayed
+from vekna.mills.hub import Hub, recalled, replayed
+from vekna.pacts.casts import CastView
 from vekna.pacts.screen import Screen
 from vekna.wire import (
     SHORT_ID,
@@ -82,6 +83,8 @@ _RECENT = 20
 _DEBUG_LOG = "debug.log"
 _DAEMON_ENDED = "the daemon ended"
 _VIEW_STOPPED = "the view stopped"
+_PAST_UNREAD = "past casts not read from the journal"
+_CUT_SHORT = "with a log cut short — `vekna log <id>` says where"
 _STARTED = "started the daemon — it runs until `vekna stop`"
 _DEBUG_LATE = "--debug ignored: the daemon was already running (`vekna stop` first)"
 _NO_TREES = "no pooled worktrees for this project: run `vekna altar init`"
@@ -411,6 +414,24 @@ async def window(*, debug: bool = False, screen: Screen | None = None) -> int:
     return 0
 
 
+# Gives the hub every ended cast the journal still holds. Returns how many of
+# their logs would not read to the end. Read off the loop: a full journal is
+# hundreds of logs.
+async def recall_past(hub: Hub, journal: Journal) -> int:
+    found = await asyncio.to_thread(_past, journal)
+    for view, _ in found:
+        hub.recall(view)
+    return sum(cut is not None for _, cut in found)
+
+
+def _past(journal: Journal) -> list[tuple[CastView, str | None]]:
+    return [
+        found
+        for record in journal.records()
+        if (found := recalled(record, journal.events(record.hello.cast_id))) is not None
+    ]
+
+
 # The same window in Textual: the daemon's casts in a table, the one under the
 # cursor beside it, prompts in a dialog. Its line to the daemon and its replay
 # are the line view's; only the painting differs.
@@ -449,15 +470,28 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
         if not task.cancelled() and (error := task.exception()) is not None:
             app.exit(message=f"{_VIEW_STOPPED}: {error!r}")
 
+    async def recall() -> None:
+        try:
+            cut = await recall_past(hub, Journal(default_runs_root()))
+        except OSError as error:
+            app.call_later(app.say, f"{_PAST_UNREAD}: {error}")
+            return
+        app.changed()
+        if cut:
+            app.call_later(app.say, f"{cut} past cast(s) {_CUT_SHORT}")
+
     listening = asyncio.create_task(listen())
     listening.add_done_callback(ended)
+    recalling = asyncio.create_task(recall())
+    recalling.add_done_callback(ended)
     if note := " · ".join(said for said in (line.note, ignored) if said):
         app.call_later(app.say, note)
     try:
         await app.run_async(headless=headless)
     finally:
         listening.cancel()
-        await asyncio.gather(listening, return_exceptions=True)
+        recalling.cancel()
+        await asyncio.gather(listening, recalling, return_exceptions=True)
         await line.close()
     return 0
 

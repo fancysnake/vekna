@@ -45,6 +45,7 @@ from vekna.wire import (
     RiteDelta,
     RiteFinished,
     RiteStarted,
+    RunRecord,
     TreeBlocked,
     TreeFreed,
     VigilsRequested,
@@ -254,6 +255,11 @@ class Hub(CastBoard, Routes):
         self._fan_out(view.ended)
         self._say(kind=request.kind, cast_id=request.cast_id, action="applied")
         return view.ended
+
+    # A cast read back from a journal. One the hub already holds stands: what
+    # the daemon says of a cast is newer than what the journal kept.
+    def recall(self, view: CastView) -> None:
+        self._casts.setdefault(view.hello.cast_id, view)
 
     # Told to every surface and to the cast, so whoever was answering it stops.
     def claim(self, surface: Surface, claimed: DecideClaimed) -> None:
@@ -575,3 +581,29 @@ def replayed(
     except ValueError as error:
         cut = str(error)
     return hub.casts.get(cast_id), cut
+
+
+# A cast the journal holds as ended, beside why reading its log stopped early,
+# if it did. None for a cast with no end on its record:
+# the daemon holds that one. The record's ending stands over the log's, which a
+# gap can leave without one. It is marked seen: the journal keeps no seen mark
+# and the daemon marks only a cast it holds, so an old failure left unseen
+# could never be cleared.
+def recalled(
+    record: RunRecord, events: Iterable[WireMessage]
+) -> tuple[CastView, str | None] | None:
+    match record.status:
+        case "ok" | "error" | "disconnected":
+            ending = CastGoodbye(
+                cast_id=record.hello.cast_id,
+                status=record.status,
+                detail=record.detail,
+                result=record.result,
+                seen=True,
+            )
+        case _:
+            return None
+    view, cut = replayed(record.hello.cast_id, events)
+    view = view or CastView(hello=record.hello)
+    _end(view, ending)
+    return view, cut
