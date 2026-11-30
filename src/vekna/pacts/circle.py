@@ -9,6 +9,8 @@ from vekna.wire import AltarRequested, CastHello, TendedTree
 # What a project's circle allows when nothing says otherwise.
 DEFAULT_PROCESSES = 4
 DEFAULT_WORKTREES = 2
+# How many ended casts the journal keeps when nothing says otherwise.
+DEFAULT_KEPT_CASTS = 200
 
 
 # Read each time they are asked for, so an edited config counts from the next

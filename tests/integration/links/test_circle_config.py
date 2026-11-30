@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from vekna.links.circle_config import KEPT_CASTS, ConfigLimits, kept_casts
-from vekna.pacts.circle import DEFAULT_PROCESSES, DEFAULT_WORKTREES
+from vekna.links.circle_config import ConfigLimits, kept_casts
+from vekna.pacts.circle import DEFAULT_KEPT_CASTS, DEFAULT_PROCESSES, DEFAULT_WORKTREES
 
 _MINE = 8
 _THE_PROJECT_S = 2
@@ -121,7 +121,7 @@ class TestTotal:
 class TestKeptCasts:
     @staticmethod
     def test_two_hundred_unless_the_user_says(caplog: pytest.LogCaptureFixture):
-        assert kept_casts() == KEPT_CASTS
+        assert kept_casts() == DEFAULT_KEPT_CASTS
         assert not caplog.records
 
     @staticmethod
@@ -137,7 +137,7 @@ class TestKeptCasts:
     ):
         config.write_text("[circle]\nkept_casts = 0\n", encoding="utf-8")
 
-        assert kept_casts() == KEPT_CASTS
+        assert kept_casts() == DEFAULT_KEPT_CASTS
         [warned] = _warned(caplog)
         assert "kept_casts" in warned
 

@@ -157,10 +157,6 @@ def _end_unheld(journal: Journal, held: set[str]) -> None:
         )
 
 
-def _pruned(journal: Journal) -> list[str]:
-    return journal.prune(keep=kept_casts())
-
-
 async def _serving(*, path: Path, debug: Path | None) -> int:
     journal = Journal(default_runs_root())
     hub = Hub(on_routed=_sink(debug), on_journal=journal.record)
@@ -168,7 +164,7 @@ async def _serving(*, path: Path, debug: Path | None) -> int:
         _log.info("logging every event to %s", debug)
     # Trimmed once at startup rather than on every write, and before the socket
     # binds, so nothing is being written while it runs.
-    if failed := await asyncio.to_thread(_pruned, journal):
+    if failed := await asyncio.to_thread(journal.prune, keep=kept_casts()):
         _log.warning("could not prune %d old cast(s): %s", len(failed), failed[0])
     limits = ConfigLimits()
     spawner = Spawner(command=_CAST_COMMAND, runs=default_runs_root())

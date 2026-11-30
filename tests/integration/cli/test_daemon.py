@@ -691,12 +691,13 @@ class TestDebug:
         assert not (tmp_path / "debug.log").exists()
 
 
-def _keep_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _user_config(*, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     (tmp_path / "config" / "vekna").mkdir(parents=True)
-    (tmp_path / "config" / "vekna" / "config.toml").write_text(
-        "[circle]\nkept_casts = 1\n", encoding="utf-8"
-    )
+    (tmp_path / "config" / "vekna" / "config.toml").write_text(text, encoding="utf-8")
+
+
+_KEEP_ONE = "[circle]\nkept_casts = 1\n"
 
 
 @pytest.mark.asyncio
@@ -705,7 +706,7 @@ class TestPruning:
     async def test_the_journal_keeps_as_many_ended_casts_as_the_user_says(
         socket_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        _keep_one(tmp_path, monkeypatch)
+        _user_config(tmp_path=tmp_path, monkeypatch=monkeypatch, text=_KEEP_ONE)
         journal = Journal(tmp_path / "runs")
         for index in range(2):
             journal.record(
@@ -725,7 +726,7 @@ class TestPruning:
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ):
-        _keep_one(tmp_path, monkeypatch)
+        _user_config(tmp_path=tmp_path, monkeypatch=monkeypatch, text=_KEEP_ONE)
         journal = Journal(tmp_path / "runs")
         for index in range(2):
             journal.record(
@@ -1581,10 +1582,8 @@ class TestCodingSlots:
     async def test_a_slot_past_the_limit_waits_for_the_one_released(
         socket_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-        (tmp_path / "config" / "vekna").mkdir(parents=True)
-        (tmp_path / "config" / "vekna" / "config.toml").write_text(
-            "[circle]\ncoding = 1\n"
+        _user_config(
+            tmp_path=tmp_path, monkeypatch=monkeypatch, text="[circle]\ncoding = 1\n"
         )
         async with _served(socket_path):
             reader, writer = await attach(socket_path)
