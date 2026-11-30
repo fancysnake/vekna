@@ -36,7 +36,6 @@ from vekna.links.vigil_config import vigil_problems
 from vekna.links.window_config import history_after, window_problems
 from vekna.links.worktrees import branch_of
 from vekna.mills.hub import Hub, recalled, replayed
-from vekna.pacts.casts import CastView
 from vekna.pacts.screen import Screen
 from vekna.wire import (
     SHORT_ID,
@@ -84,7 +83,9 @@ _DEBUG_LOG = "debug.log"
 _DAEMON_ENDED = "the daemon ended"
 _VIEW_STOPPED = "the view stopped"
 _PAST_UNREAD = "past casts not read from the journal"
-_CUT_SHORT = "with a log cut short — `vekna log <id>` says where"
+_CUT_SHORT = "with a log cut short"
+_CUT_WHERE = "`vekna log <id>` says where"
+_NAMED = 3
 _STARTED = "started the daemon — it runs until `vekna stop`"
 _DEBUG_LATE = "--debug ignored: the daemon was already running (`vekna stop` first)"
 _NO_TREES = "no pooled worktrees for this project: run `vekna altar init`"
@@ -414,22 +415,21 @@ async def window(*, debug: bool = False, screen: Screen | None = None) -> int:
     return 0
 
 
-# Gives the hub every ended cast the journal still holds. Returns how many of
-# their logs would not read to the end. Read off the loop: a full journal is
-# hundreds of logs.
-async def recall_past(hub: Hub, journal: Journal) -> int:
-    found = await asyncio.to_thread(_past, journal)
-    for view, _ in found:
+# Gives the hub every ended cast the journal still holds. Returns the ids of
+# those whose logs are cut short. Read off the loop: a full journal is hundreds
+# of logs.
+async def recall_past(hub: Hub, journal: Journal) -> list[str]:
+    found = await asyncio.to_thread(lambda: recalled(journal.records(), journal.events))
+    views, cut = found
+    for view in views:
         hub.recall(view)
-    return sum(cut is not None for _, cut in found)
+    return cut
 
 
-def _past(journal: Journal) -> list[tuple[CastView, str | None]]:
-    return [
-        found
-        for record in journal.records()
-        if (found := recalled(record, journal.events(record.hello.cast_id))) is not None
-    ]
+def _cut_note(cut: list[str]) -> str:
+    named = ", ".join(sorted(cast_id[:SHORT_ID] for cast_id in cut)[:_NAMED])
+    more = f" and {len(cut) - _NAMED} more" if len(cut) > _NAMED else ""
+    return f"{len(cut)} past cast(s) {_CUT_SHORT}: {named}{more} — {_CUT_WHERE}"
 
 
 # The same window in Textual: the daemon's casts in a table, the one under the
@@ -478,7 +478,7 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
             return
         app.changed()
         if cut:
-            app.call_later(app.say, f"{cut} past cast(s) {_CUT_SHORT}")
+            app.call_later(app.say, _cut_note(cut))
 
     listening = asyncio.create_task(listen())
     listening.add_done_callback(ended)

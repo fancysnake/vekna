@@ -18,6 +18,7 @@ from click.testing import CliRunner, Result
 from typing_extensions import override
 
 from tests.conftest import end_spawned_casts, versioned
+from vekna.gates.cli.tui import VeknaApp
 from vekna.inits.cli import init_command, recall_past, tui_window, window
 from vekna.inits.daemon import CLI_MODULE, _look, serve_daemon, stop_daemon
 from vekna.lexicon._inits import _FOLLOWING, _LEFT, _drive
@@ -171,6 +172,19 @@ async def _served(
             await end_spawned_casts(socket_path.parent / "runs")
 
 
+# What the drawn window says, which a headless one paints for nobody.
+def _notes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    said: list[str] = []
+    say = VeknaApp.say
+
+    def heard(app: VeknaApp, note: str) -> None:
+        said.append(note)
+        say(app, note)
+
+    monkeypatch.setattr(VeknaApp, "say", heard)
+    return said
+
+
 @pytest.fixture(name="socket_path")
 def _socket_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VEKNA_SOCKET", str(tmp_path / "vekna.sock"))
@@ -299,7 +313,7 @@ class TestPastCasts:
 
         cut = await recall_past(hub, journal)
 
-        assert cut == 0
+        assert not cut
         assert list(hub.casts) == ["c1"]
         assert list(hub.casts["c1"].rites) == ["r1"]
         assert hub.casts["c1"].ended == CastGoodbye(
@@ -307,9 +321,7 @@ class TestPastCasts:
         )
 
     @staticmethod
-    async def test_a_log_cut_short_is_counted_and_what_landed_is_recalled(
-        tmp_path: Path,
-    ):
+    async def test_a_log_cut_short_is_named_and_what_landed_is_recalled(tmp_path: Path):
         journal = Journal(tmp_path / "runs")
         journal.record(_hello("c1"))
         journal.record(_started("c1"))
@@ -320,8 +332,25 @@ class TestPastCasts:
 
         cut = await recall_past(hub, journal)
 
-        assert cut == 1
+        assert cut == ["c1"]
         assert list(hub.casts["c1"].rites) == ["r1"]
+
+    @staticmethod
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the log's mode")
+    async def test_a_log_that_will_not_open_cuts_its_own_cast_alone(tmp_path: Path):
+        journal = Journal(tmp_path / "runs")
+        for cast_id in ("c1", "c2"):
+            journal.record(_hello(cast_id))
+            journal.record(_started(cast_id))
+            journal.record(CastGoodbye(cast_id=cast_id, status="ok"))
+        events_log(tmp_path / "runs", "c2").chmod(0)
+        hub = Hub()
+
+        cut = await recall_past(hub, journal)
+
+        assert cut == ["c2"]
+        assert list(hub.casts["c1"].rites) == ["r1"]
+        assert not hub.casts["c2"].rites
 
     @staticmethod
     async def test_a_cast_the_window_already_holds_is_left_as_the_daemon_said_it(
@@ -476,39 +505,51 @@ class TestPeers:
         server.close()
 
     @staticmethod
-    async def test_the_drawn_window_opens_over_a_journal_of_past_casts(
-        socket_path: Path,
+    async def test_the_drawn_window_names_the_past_casts_cut_short(
+        socket_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         runs = socket_path.parent / "runs"
         journal = Journal(runs)
-        journal.record(_hello("c0"))
-        journal.record(CastGoodbye(cast_id="c0", status="error"))
-        with events_log(runs, "c0").open("ab") as events:
-            events.write(b'{"kind": "nonsense"}\n')
-        log = socket_path.parent / "debug.log"
-        async with _served(socket_path, debug=log) as host:
+        for cast_id in ("c0", "c1", "c2", "c3"):
+            journal.record(_hello(cast_id))
+            journal.record(CastGoodbye(cast_id=cast_id, status="error"))
+            with events_log(runs, cast_id).open("ab") as events:
+                events.write(b'{"kind": "nonsense"}\n')
+        said = _notes(monkeypatch)
+        async with _served(socket_path):
             peer = asyncio.create_task(tui_window(headless=True))
-            await _eventually(lambda: log.exists() and "attached" in log.read_text())
+            await _eventually(
+                lambda: (
+                    "4 past cast(s) with a log cut short: c0, c1, c2 and 1 more"
+                    " — `vekna log <id>` says where"
+                )
+                in said
+            )
 
         assert await asyncio.wait_for(peer, timeout=10) == 0
-        assert await host == 0
 
     @staticmethod
-    async def test_the_drawn_window_opens_over_a_journal_it_cannot_read(
-        socket_path: Path,
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the journal's mode")
+    async def test_the_drawn_window_says_a_journal_it_cannot_list(
+        socket_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         runs = socket_path.parent / "runs"
-        journal = Journal(runs)
-        journal.record(_hello("c0"))
-        journal.record(CastGoodbye(cast_id="c0", status="ok"))
-        events_log(runs, "c0").chmod(0)
-        log = socket_path.parent / "debug.log"
-        async with _served(socket_path, debug=log) as host:
-            peer = asyncio.create_task(tui_window(headless=True))
-            await _eventually(lambda: log.exists() and "attached" in log.read_text())
+        runs.mkdir()
+        said = _notes(monkeypatch)
+        async with _served(socket_path):
+            runs.chmod(0o300)
+            try:
+                peer = asyncio.create_task(tui_window(headless=True))
+                await _eventually(
+                    lambda: any(
+                        note.startswith("past casts not read from the journal: ")
+                        for note in said
+                    )
+                )
+            finally:
+                runs.chmod(0o700)
 
         assert await asyncio.wait_for(peer, timeout=10) == 0
-        assert await host == 0
 
     @staticmethod
     async def test_the_drawn_window_opens_with_debug_asked_too_late(socket_path: Path):

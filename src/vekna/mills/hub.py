@@ -569,7 +569,8 @@ def _replay_prompts(view: CastView) -> Iterator[WireMessage]:
 # why reading stopped early, if it did. A journal that ends in a frame cut
 # mid-write is what a crash leaves, and what landed before the cut is what a
 # reader came for, so the view is returned beside the error rather than lost to
-# it. No view is a journal with no event of the cast's own to read.
+# it. A log the disk refuses is reported the same way. No view is a journal with
+# no event of the cast's own to read.
 def replayed(
     cast_id: str, events: Iterable[WireMessage]
 ) -> tuple[CastView | None, str | None]:
@@ -578,32 +579,39 @@ def replayed(
         for event in events:
             if isinstance(event, CastMessage):
                 hub.apply(event)
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         cut = str(error)
     return hub.casts.get(cast_id), cut
 
 
-# A cast the journal holds as ended, beside why reading its log stopped early,
-# if it did. None for a cast with no end on its record:
-# the daemon holds that one. The record's ending stands over the log's, which a
-# gap can leave without one. It is marked seen: the journal keeps no seen mark
-# and the daemon marks only a cast it holds, so an old failure left unseen
-# could never be cleared.
+# Every cast the records hold as ended, and the ids of those whose log is cut
+# short: it stopped reading early, or the record says part was never written.
 def recalled(
-    record: RunRecord, events: Iterable[WireMessage]
-) -> tuple[CastView, str | None] | None:
-    match record.status:
-        case "ok" | "error" | "disconnected":
-            ending = CastGoodbye(
-                cast_id=record.hello.cast_id,
-                status=record.status,
-                detail=record.detail,
-                result=record.result,
-                seen=True,
-            )
-        case _:
-            return None
-    view, cut = replayed(record.hello.cast_id, events)
-    view = view or CastView(hello=record.hello)
-    _end(view, ending)
-    return view, cut
+    records: Iterable[RunRecord], events: Callable[[str], Iterable[WireMessage]]
+) -> tuple[list[CastView], list[str]]:
+    views: list[CastView] = []
+    cut_ids: list[str] = []
+    for record in records:
+        # No end on the record: the daemon holds that cast. The record's ending
+        # stands over the log's, which a gap can leave without one. It is marked
+        # seen: the journal keeps no seen mark and the daemon marks only a cast
+        # it holds, so an old failure left unseen could never be cleared.
+        match record.status:
+            case "ok" | "error" | "disconnected":
+                ending = CastGoodbye(
+                    cast_id=record.hello.cast_id,
+                    status=record.status,
+                    detail=record.detail,
+                    result=record.result,
+                    seen=True,
+                )
+            case _:
+                continue
+        cast_id = record.hello.cast_id
+        view, cut = replayed(cast_id, events(cast_id))
+        view = view or CastView(hello=record.hello)
+        _end(view, ending)
+        views.append(view)
+        if cut is not None or record.gapped:
+            cut_ids.append(cast_id)
+    return views, cut_ids
