@@ -1,8 +1,10 @@
+import json
 import shlex
 from collections.abc import Callable
 
 from vekna.wire import (
     BlockedTree,
+    CastHello,
     CastRequested,
     DecideRequested,
     DecideResolved,
@@ -12,6 +14,7 @@ from vekna.wire import (
     TendedTree,
     WireMessage,
     allowed_answers,
+    flag_of,
     parse_flags,
 )
 
@@ -32,6 +35,19 @@ def request_cast(*, typed: str, root: str, send: Callable[[WireMessage], None]) 
         return f"{_CAST_USAGE} — {error}"
     send(request)
     return f"asked for {request.ritual}"
+
+
+# The line that casts `hello`'s ritual again with the flags its caster named.
+# `--flag=value` and not `--flag value`, which `parse_flags` refuses for a
+# value that starts with `--`.
+def cast_again(hello: CastHello) -> str:
+    flags = (
+        f"{flag_of(name)}="
+        + shlex.quote(value if isinstance(value, str) else json.dumps(value))
+        for name, value in hello.components.items()
+        if hello.said is None or name in hello.said
+    )
+    return " ".join(("c", shlex.quote(hello.ritual), *flags))
 
 
 # What `vekna altar` says about one tree.

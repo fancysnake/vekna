@@ -11,6 +11,14 @@ when.
 
 ## [Unreleased]
 
+### Added
+
+- **`C` in the window casts a ritual again**: on a cast, the command line opens
+  with its ritual and the flags it was cast with; on a ritual, with the flags
+  of its newest cast. Enter casts, and the line can be edited first. A cast of
+  another project runs in that project, and the window turns to it once Enter
+  has asked for the cast.
+
 ## [3.3.0] - 2026-11-29
 
 ### Changed

@@ -50,6 +50,12 @@ class Entry:  # pylint: disable=too-many-instance-attributes
     def shown(self) -> tuple["Entry", ...]:
         return () if self.folded else self.children
 
+    # The one cast the line speaks for: a ritual line's newest, else the cast
+    # the line belongs to. None for any other line that holds many.
+    @property
+    def stands_for(self) -> CastView | None:
+        return self.views[0] if self.kind == "ritual" else self.view
+
     # Every cast under the line, folded away or not.
     @property
     def casts(self) -> tuple[str, ...]:
