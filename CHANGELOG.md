@@ -18,6 +18,9 @@ when.
   of its newest cast. Enter casts, and the line can be edited first. A cast of
   another project runs in that project, and the window turns to it once Enter
   has asked for the cast.
+- **`[circle] kept_casts`** sets how many ended casts the journal keeps, in
+  your user config. It defaults to 200, the number the daemon kept before. The
+  daemon reads it when it starts.
 
 ## [3.3.0] - 2026-11-29
 

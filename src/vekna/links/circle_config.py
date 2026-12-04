@@ -7,7 +7,12 @@ from typing import TypeVar
 from pydantic import BaseModel, ConfigDict, PositiveInt
 from typing_extensions import override
 
-from vekna.pacts.circle import DEFAULT_PROCESSES, DEFAULT_WORKTREES, Limits
+from vekna.pacts.circle import (
+    DEFAULT_KEPT_CASTS,
+    DEFAULT_PROCESSES,
+    DEFAULT_WORKTREES,
+    Limits,
+)
 from vekna.wire import TableRead, read_layers, read_user_layers
 
 _T = TypeVar("_T")
@@ -25,6 +30,7 @@ class _Circle(BaseModel):
     coding: PositiveInt | None = None
     total_processes: PositiveInt | None = None
     vigil_processes: PositiveInt | None = None
+    kept_casts: PositiveInt | None = None
 
 
 # Only `[circle]` is the daemon's; every other table is the cast's to read.
@@ -57,32 +63,36 @@ class ConfigLimits(Limits):
     # The machine's, not a project's: only what the user says for every project.
     @override
     def coding(self) -> int | None:
-        return _first(read_user_layers(table="circle", model=_File), lambda c: c.coding)
+        return _users(lambda circle: circle.coding)
 
     # A cast is a process tree of its own, so one per processor is what the
     # machine runs at once without being told.
     @override
     def total(self) -> int:
-        found = _first(
-            read_user_layers(table="circle", model=_File),
-            lambda circle: circle.total_processes,
-        )
+        found = _users(lambda circle: circle.total_processes)
         return (os.cpu_count() or 1) if found is None else found
 
     # One slot short of the machine's, so a cast somebody asks for finds room
     # however many vigils are due.
     @override
     def vigils(self) -> int:
-        found = _first(
-            read_user_layers(table="circle", model=_File),
-            lambda circle: circle.vigil_processes,
-        )
+        found = _users(lambda circle: circle.vigil_processes)
         return max(self.total() - 1, 1) if found is None else found
+
+
+# The machine's: one journal holds every project's casts.
+def kept_casts() -> int:
+    found = _users(lambda circle: circle.kept_casts)
+    return DEFAULT_KEPT_CASTS if found is None else found
 
 
 def _nearest(directory: Path, key: Callable[[_Circle], _T | None]) -> _T | None:
     found = read_layers(directory=directory, table="circle", model=_File)
     return _first(found, key)
+
+
+def _users(key: Callable[[_Circle], _T | None]) -> _T | None:
+    return _first(read_user_layers(table="circle", model=_File), key)
 
 
 def _first(found: TableRead[_File], key: Callable[[_Circle], _T | None]) -> _T | None:
@@ -95,7 +105,7 @@ def _first(found: TableRead[_File], key: Callable[[_Circle], _T | None]) -> _T |
 
 
 # What only the user's top-level `[circle]` may set: each is the machine's.
-MACHINE_KEYS = ("coding", "total_processes", "vigil_processes")
+MACHINE_KEYS = ("coding", "total_processes", "vigil_processes", "kept_casts")
 
 
 def circle_problems(directory: Path) -> list[str]:
