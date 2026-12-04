@@ -585,7 +585,8 @@ def replayed(
 
 
 # Every cast the records hold as ended, and the ids of those whose log is cut
-# short: it stopped reading early, or the record says part was never written.
+# short: it stopped reading early or before the goodbye, or the record says part
+# was never written.
 def recalled(
     records: Iterable[RunRecord], events: Callable[[str], Iterable[WireMessage]]
 ) -> tuple[list[CastView], list[str]]:
@@ -610,8 +611,9 @@ def recalled(
         cast_id = record.hello.cast_id
         view, cut = replayed(cast_id, events(cast_id))
         view = view or CastView(hello=record.hello)
+        short = cut is not None or record.gapped or view.ended is None
         _end(view, ending)
         views.append(view)
-        if cut is not None or record.gapped:
+        if short:
             cut_ids.append(cast_id)
     return views, cut_ids

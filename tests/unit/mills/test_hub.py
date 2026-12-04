@@ -1358,10 +1358,19 @@ class TestRecalled:
         )
 
     @staticmethod
+    def test_a_log_that_stops_before_its_goodbye_without_an_error_is_cut():
+        record = RunRecord(hello=_hello(), status="ok")
+
+        _, cut = recalled([record], lambda _: [_hello(), _started()])
+
+        assert cut == ["c1"]
+
+    @staticmethod
     def test_a_log_the_record_says_has_a_gap_is_cut():
         record = RunRecord(hello=_hello(), status="ok", gapped=True)
+        events = [_hello(), CastGoodbye(cast_id="c1", status="ok")]
 
-        _, cut = recalled([record], lambda _: [_hello()])
+        _, cut = recalled([record], lambda _: events)
 
         assert cut == ["c1"]
 
