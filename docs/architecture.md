@@ -76,13 +76,20 @@ edges   Framework edge (settings, entry scripts). Outside GLIMPSE proper.
 | `specs` | stdlib, third-party               | any internal layer                 |
 | `mills` | pacts, specs, own submodules      | links, gates, inits, edges         |
 | `links` | pacts                             | mills, specs, gates, inits, edges  |
-| `gates` | pacts                             | mills, specs, links, inits, edges  |
+| `gates` | pacts, root's `mills.book`        | other mills, specs, links, inits, edges |
 | `inits` | pacts, specs, mills, links, gates | edges                              |
 
 **`gates` may import only `pacts`.** This is stricter than textbook GLIMPSE,
 where a gate calls a service directly. Here every layer knows only the
 contracts, and `inits` binds them — so a CLI command declares what it needs as
 a protocol and is handed an implementation, rather than reaching for one.
+
+**One exception: root's gates import `vekna.mills.book`.** The package is what
+every surface shows: a cast in words, and the contents lines. It does no I/O
+and has one implementation, so a protocol in front of it would add a hop to
+every call and nothing to swap. The `gates` contract names these imports in
+`ignore_imports`. Any other mill stays forbidden. Keep `mills.book` free of
+I/O: that is what the exception rests on.
 
 **`links` and `mills` are peers.** Neither may import the other. A link that
 needs a domain object returns it (`_links/loader.py` hands back a
@@ -98,15 +105,14 @@ submodules cooperate.
 ```text
 (root)
   pacts/
-    casts.py     # CastView, RiteView, the Casts protocol a surface reads; a
-                 # contents line, and the CastWords and Book protocols a
-                 # surface is handed
+    casts.py     # CastView, RiteView, the Casts protocol a surface reads, a
+                 # contents line
     routing.py   # the Surface protocol, Routed, SocketPathError
     screen.py    # the Screen protocol a surface paints on
   specs/         # empty
   mills/
     hub.py       # the daemon's model: views per cast, fan-out, replay
-    book/        # what every surface shows, handed to each by inits
+    book/        # what every surface shows; gates import it directly
       words.py    # a cast in words — status, clock, tally
       streaks.py  # casts that ended alike, as one line
       contents.py # the book's contents: project › ritual › cast › rite, folds

@@ -11,9 +11,7 @@ from textual.pilot import Pilot
 from textual.widgets import Input, Log, Static, Tree
 from textual.widgets.tree import TreeNode
 
-from vekna.gates.cli.page import Page
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
-from vekna.mills.book import contents, words
 from vekna.mills.hub import Hub
 from vekna.wire import (
     CastCancelRequested,
@@ -134,7 +132,6 @@ def _vigil_app(vigils: _Vigils) -> VeknaApp:
 
     return VeknaApp(
         casts=Hub(),
-        page=Page(words=words, book=contents),
         opened=Opened(project="/proj/.git", root="/proj", history_after=timedelta.max),
         daemon=vigils.to_daemon(send=lambda _: None, mark=unasked),
         outside=Outside(branch_of=unasked, history_after=history_after),
@@ -171,7 +168,6 @@ def _app(
 
     return VeknaApp(
         casts=hub,
-        page=Page(words=words, book=contents),
         opened=Opened(
             project="/proj/.git",
             root="/proj",
@@ -1086,7 +1082,6 @@ def _fitting(hub: Hub | None = None) -> VeknaApp:
 
     return VeknaApp(
         casts=hub,
-        page=Page(words=words, book=contents),
         opened=Opened(
             project="/proj/.git", root="/proj", history_after=timedelta.max, fit=True
         ),

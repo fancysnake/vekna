@@ -4,13 +4,11 @@ from typing import cast
 
 import pytest
 
-from vekna.gates.cli.page import NO_CAST, Page
-from vekna.mills.book import contents, words
+from vekna.gates.cli.page import NO_CAST, cast_output, head
 from vekna.pacts.casts import CastView, Counts, Entry, Kind, RiteView
 from vekna.wire import CastHello, RiteStarted
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
-_PAGE = Page(words=words, book=contents)
 
 
 def _bare(kind: Kind) -> Entry:
@@ -58,7 +56,7 @@ class TestHead:
     @staticmethod
     @pytest.mark.parametrize("kind", ["cast", "more", "rite"])
     def test_a_line_of_a_cast_with_no_cast_behind_it_says_there_is_none(kind: Kind):
-        page = _PAGE.head(_bare(kind), branches={}, now=_NOW)
+        page = head(_bare(kind), branches={}, now=_NOW)
 
         assert page.plain == NO_CAST
 
@@ -67,7 +65,7 @@ class TestHead:
         entry = _bare(cast("Kind", "unheard"))
 
         with pytest.raises(AssertionError, match="unheard"):
-            _PAGE.head(entry, branches={}, now=_NOW)
+            head(entry, branches={}, now=_NOW)
 
 
 class TestCastOutput:
@@ -88,4 +86,4 @@ class TestCastOutput:
         view.rites["r1"] = stray = _rite("r1", parent_id=None)
         stray.lines.append((False, "unrelated"))
 
-        assert _PAGE.cast_output(view, picked) == []
+        assert cast_output(view, picked) == []

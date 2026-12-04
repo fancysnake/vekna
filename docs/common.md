@@ -218,7 +218,7 @@ infra boundary).
 - Within any package, per layer: `pacts` and `specs` import nothing internal;
   `mills` imports `pacts` + `specs`; `links` and `gates` import `pacts` only;
   `inits` binds them all. `links` and `mills` are peers — neither imports the
-  other.
+  other. One exception: root's `gates` also import `vekna.mills.book`.
 
 [`../architecture.md`](../architecture.md) holds the full table, and
 `import-linter` is what decides.

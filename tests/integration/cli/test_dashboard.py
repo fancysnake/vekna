@@ -3,8 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vekna.gates.cli.dashboard import Dashboard, Home
-from vekna.mills.book import words
+from vekna.gates.cli.dashboard import Dashboard
 from vekna.mills.hub import Hub
 from vekna.pacts.screen import Screen
 from vekna.wire import (
@@ -15,8 +14,6 @@ from vekna.wire import (
     DecideResolved,
     WireMessage,
 )
-
-_HOME = Home(project="/proj/.git", root="/proj")
 
 
 class _Keys(Screen):
@@ -41,7 +38,7 @@ def _unsent(message: WireMessage) -> None:
 def _dashboard(*typed: str) -> tuple[Dashboard, _Keys]:
     keys = _Keys(*typed)
     dashboard = Dashboard(
-        casts=Hub(), words=words, screen=keys, home=_HOME, send=_unsent
+        casts=Hub(), screen=keys, project="/proj/.git", root="/proj", send=_unsent
     )
     return dashboard, keys
 
@@ -51,7 +48,7 @@ def _sending(hub: Hub, *typed: str) -> tuple[Dashboard, _Keys, list[WireMessage]
     keys = _Keys(*typed)
     sent: list[WireMessage] = []
     dashboard = Dashboard(
-        casts=hub, words=words, screen=keys, home=_HOME, send=sent.append
+        casts=hub, screen=keys, project="/proj/.git", root="/proj", send=sent.append
     )
     return dashboard, keys, sent
 
@@ -91,7 +88,7 @@ class TestPicking:
         keys = _Keys("1", "q")
 
         dashboard = Dashboard(
-            casts=hub, words=words, screen=keys, home=_HOME, send=_unsent
+            casts=hub, screen=keys, project="/proj/.git", root="/proj", send=_unsent
         )
         await asyncio.wait_for(dashboard.run(), timeout=2)
 
