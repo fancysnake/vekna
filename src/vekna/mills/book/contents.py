@@ -247,10 +247,14 @@ def _now(view: CastView) -> list[Entry]:
 
 
 def _asking(view: CastView) -> RiteView | None:
-    for prompt in view.waiting.values():
-        if (rite := view.rites.get(prompt.request.rite_id or "")) is not None:
-            return rite
-    return None
+    return next(
+        (
+            view.rites[asked]
+            for prompt in view.waiting.values()
+            if (asked := prompt.request.rite_id) in view.rites
+        ),
+        None,
+    )
 
 
 # Each rite under its parent, in the order they began. One whose parent never

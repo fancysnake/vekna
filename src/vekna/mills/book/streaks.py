@@ -2,6 +2,7 @@ import json
 from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from itertools import groupby
 
 from vekna.pacts.casts import CastView
 
@@ -20,7 +21,7 @@ def _started(view: CastView) -> tuple[datetime, str]:
 
 
 def said_args(view: CastView) -> str:
-    return json.dumps(view.hello.components, sort_keys=True, default=str)
+    return json.dumps(view.hello.components, sort_keys=True)
 
 
 # Which slot of age a cast began in: where a streak is cut, so one line never
@@ -37,13 +38,8 @@ def _slot(view: CastView, now: datetime) -> tuple[int, int]:
 # its own. What a cast said is not part of how it ended, so casts that said
 # different things still stand for each other; the right page shows the newest.
 def streaks(views: Sequence[CastView], *, now: datetime) -> list[tuple[CastView, ...]]:
-    found: list[list[CastView]] = []
-    last: tuple[str, tuple[int, int]] | None = None
-    for view in sorted(views, key=_started):
-        ended = None if live(view) else (view.status, _slot(view, now))
-        if found and ended is not None and ended == last:
-            found[-1].append(view)
-        else:
-            found.append([view])
-        last = ended
-    return [tuple(reversed(streak)) for streak in reversed(found)]
+    def cut(view: CastView) -> str | tuple[str, tuple[int, int]]:
+        return view.hello.cast_id if live(view) else (view.status, _slot(view, now))
+
+    newest = sorted(views, key=_started, reverse=True)
+    return [tuple(same) for _, same in groupby(newest, key=cut)]

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vekna.mills.book.streaks import streaks
+from vekna.mills.book.streaks import said_args, streaks
 from vekna.pacts.casts import CastView
 from vekna.wire import CastHello
 
@@ -51,3 +51,19 @@ class TestStreaks:
         older, newer = _ended("c1", boundary), _ended("c2", boundary - _SECOND)
 
         assert streaks([older, newer], now=_NOW) == [(newer,), (older,)]
+
+    @staticmethod
+    def test_a_running_cast_is_a_streak_of_its_own():
+        older, newer = _ended("c1", 3 * _SECOND), _ended("c2", 2 * _SECOND)
+        older.status = newer.status = "running"
+
+        assert streaks([older, newer], now=_NOW) == [(newer,), (older,)]
+
+
+class TestSaidArgs:
+    @staticmethod
+    def test_the_order_arguments_came_in_does_not_matter():
+        view = _ended("c1", _MINUTE)
+        view.hello.components.update({"b": 2, "a": 1})
+
+        assert said_args(view) == '{"a": 1, "b": 2}'
