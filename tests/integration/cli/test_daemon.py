@@ -29,7 +29,7 @@ from vekna.links.spawner import Spawner, pid_alive
 from vekna.links.worktrees import GitTrees
 from vekna.mills.hub import Hub
 from vekna.mills.vigils import Vigils
-from vekna.pacts.casts import DamagedRun
+from vekna.pacts.casts import DamagedRun, run_cast_id
 from vekna.pacts.circle import Tending, VigilBook
 from vekna.pacts.screen import Screen
 from vekna.wire import (
@@ -823,8 +823,34 @@ class TestDebug:
         assert not (tmp_path / "debug.log").exists()
 
 
+def _user_config(*, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    (tmp_path / "config" / "vekna").mkdir(parents=True)
+    (tmp_path / "config" / "vekna" / "config.toml").write_text(text, encoding="utf-8")
+
+
+_KEEP_ONE = "[circle]\nkept_casts = 1\n"
+
+
 @pytest.mark.asyncio
 class TestPruning:
+    @staticmethod
+    async def test_the_journal_keeps_as_many_ended_casts_as_the_user_says(
+        socket_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        _user_config(tmp_path=tmp_path, monkeypatch=monkeypatch, text=_KEEP_ONE)
+        journal = Journal(tmp_path / "runs")
+        for index in range(2):
+            journal.record(
+                _hello(f"c{index}", started_at=_WHEN + timedelta(minutes=index))
+            )
+            journal.record(CastGoodbye(cast_id=f"c{index}", status="ok"))
+
+        async with _served(socket_path):
+            assert await alive(socket_path)
+
+        assert [run_cast_id(run) for run in journal.recent(limit=5)] == ["c1"]
+
     @staticmethod
     async def test_a_runs_root_that_will_not_clean_is_said_and_the_daemon_starts(
         socket_path: Path,
@@ -832,7 +858,7 @@ class TestPruning:
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ):
-        monkeypatch.setattr("vekna.inits.daemon._KEPT", 1)
+        _user_config(tmp_path=tmp_path, monkeypatch=monkeypatch, text=_KEEP_ONE)
         journal = Journal(tmp_path / "runs")
         for index in range(2):
             journal.record(
@@ -1688,10 +1714,8 @@ class TestCodingSlots:
     async def test_a_slot_past_the_limit_waits_for_the_one_released(
         socket_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-        (tmp_path / "config" / "vekna").mkdir(parents=True)
-        (tmp_path / "config" / "vekna" / "config.toml").write_text(
-            "[circle]\ncoding = 1\n"
+        _user_config(
+            tmp_path=tmp_path, monkeypatch=monkeypatch, text="[circle]\ncoding = 1\n"
         )
         async with _served(socket_path):
             reader, writer = await attach(socket_path)

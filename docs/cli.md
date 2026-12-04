@@ -255,8 +255,8 @@ code alone:
 - a `[projects.<name>]` table whose `path` does not exist
 - a key in your `[projects.<name>]` table that the project's `.vekna.toml`
   also sets, or that equals the value it overrides
-- `[circle] coding`, `total_processes` or `vigil_processes` anywhere but the
-  top level of your user config
+- `[circle] coding`, `total_processes`, `vigil_processes` or `kept_casts`
+  anywhere but the top level of your user config
 - a `[discord]` key anywhere but the top level of your user config
 - a `[defaults.<ritual>]` table for a ritual that is not loaded here, unless
   it is in the top level of your user config, which speaks for every project
@@ -411,6 +411,7 @@ processes = 4         # casts running at once in this project; the nearest table
 total_processes = 8   # casts running at once, across every project; user config only
 coding = 2            # agent sessions at once, across every project; user config only
 vigil_processes = 7   # casts started by vigils at once; user config only
+kept_casts = 200      # ended casts the journal keeps; user config only
 ```
 
 `processes` counts every running cast of the project, whether `c` started it or

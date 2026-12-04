@@ -138,11 +138,12 @@ that set it:
 `vekna audit` prints every setting with the layer it is taken from, and lists
 the settings that change nothing.
 
-Three settings are the machine's and not a project's, and are read from the
+Four settings are the machine's and not a project's, and are read from the
 top level only: `[circle] coding`, the limit on agents running at once,
-`[circle] total_processes`, the limit on casts running at once, and
+`[circle] total_processes`, the limit on casts running at once,
 `[circle] vigil_processes`, the limit on casts that
-[vigils](cli.md#vigils) started. The whole of [`[discord]`](cli.md#discord) is
+[vigils](cli.md#vigils) started, and `[circle] kept_casts`, how many ended
+casts the journal keeps. The whole of [`[discord]`](cli.md#discord) is
 the machine's too.
 
 ### When a project still needs a `.vekna.toml`

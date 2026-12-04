@@ -22,6 +22,9 @@ when.
   in the tree or the history view, by its age, with its rites and their
   output. A daemon restart no longer empties the window. A failure from before
   the daemon started counts as seen.
+- **`[circle] kept_casts`** sets how many ended casts the journal keeps, in
+  your user config. It defaults to 200, the number the daemon kept before. The
+  daemon reads it when it starts.
 
 ## [3.3.0] - 2026-11-29
 

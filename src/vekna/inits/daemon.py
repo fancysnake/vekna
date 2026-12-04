@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import click
 
-from vekna.links.circle_config import ConfigLimits
+from vekna.links.circle_config import ConfigLimits, kept_casts
 from vekna.links.debug_log import DebugLog
 from vekna.links.discord_config import ConfigDiscord
 from vekna.links.journal import Journal
@@ -68,10 +68,6 @@ from vekna.wire import (
 CLI_MODULE = "vekna.inits.cli"
 # What the daemon spawns a cast with: no terminal, so prompts come over the wire.
 _CAST_COMMAND = (sys.executable, "-m", CLI_MODULE, "cast", "--wired")
-# What the daemon keeps on disk, trimmed once at startup rather than on every
-# write: a cast is a directory of a few kilobytes, and this is about a machine
-# that has been running vekna for a year, not about the last hour.
-_KEPT = 200
 _DAEMON_LOG = "daemon.log"
 # Out of the way of editors and `mise`, which would trip over a tree in the
 # project.
@@ -166,8 +162,9 @@ async def _serving(*, path: Path, debug: Path | None) -> int:
     hub = Hub(on_routed=_sink(debug), on_journal=journal.record)
     if debug is not None:
         _log.info("logging every event to %s", debug)
-    # Before the socket binds, so nothing is being written while it runs.
-    if failed := await asyncio.to_thread(journal.prune, keep=_KEPT):
+    # Trimmed once at startup rather than on every write, and before the socket
+    # binds, so nothing is being written while it runs.
+    if failed := await asyncio.to_thread(journal.prune, keep=kept_casts()):
         _log.warning("could not prune %d old cast(s): %s", len(failed), failed[0])
     limits = ConfigLimits()
     spawner = Spawner(command=_CAST_COMMAND, runs=default_runs_root())
