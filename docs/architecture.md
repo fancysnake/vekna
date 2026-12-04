@@ -98,12 +98,18 @@ submodules cooperate.
 ```text
 (root)
   pacts/
-    casts.py     # CastView, RiteView, the Casts protocol a surface reads
+    casts.py     # CastView, RiteView, the Casts protocol a surface reads; a
+                 # contents line, and the CastWords and Book protocols a
+                 # surface is handed
     routing.py   # the Surface protocol, Routed, SocketPathError
     screen.py    # the Screen protocol a surface paints on
   specs/         # empty
   mills/
     hub.py       # the daemon's model: views per cast, fan-out, replay
+    book/        # what every surface shows, handed to each by inits
+      words.py    # a cast in words — status, clock, tally
+      streaks.py  # casts that ended alike, as one line
+      contents.py # the book's contents: project › ritual › cast › rite, folds
     debug.py     # one Routed, one line
   links/
     socket_server.py  # the Unix socket, and Serving, which closes it whole
@@ -112,11 +118,9 @@ submodules cooperate.
     debug_log.py      # --debug's file
   gates/
     cli/
-      cast_text.py # a cast in words — status, clock, tally — for both views
       commands.py # what `c` and `a` send, and what either view says after
       screen.py   # painting: the cast list, one cast drilled into, `casts`
       dashboard.py # what the keys do — over the two protocols, nothing else
-      contents.py # the book's contents: project › ritual › cast › rite, folds
       page.py     # what a contents line reads as, and its page in full
       tui.py      # the Textual window: contents, page, takeover
   edges/

@@ -4,7 +4,8 @@ from typing import Literal
 
 import pytest
 
-from vekna.gates.cli.screen import listing, ordered, paint, recorded
+from vekna.gates.cli.screen import LineView, ordered
+from vekna.mills.book import words
 from vekna.pacts.casts import CastView, DamagedRun, Prompt, RiteStatus, RiteView
 from vekna.wire import (
     AwaitRequested,
@@ -17,6 +18,7 @@ from vekna.wire import (
 )
 
 _WHEN = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+_LINES = LineView(words=words)
 _WIDE_TERMINAL = 120
 # How long a rite in these tests takes, once it is finished at all.
 _TOOK = 5
@@ -127,13 +129,13 @@ class TestListing:
     @staticmethod
     @pytest.mark.usefixtures("_tokyo")
     def test_the_time_is_the_readers_own():
-        line = listing([RunRecord(hello=_hello())])
+        line = _LINES.listing([RunRecord(hello=_hello())])
 
         assert "2026-01-01 21:00" in line
 
     @staticmethod
     def test_nothing_recorded_says_so():
-        assert listing([]) == "no casts recorded\n"
+        assert _LINES.listing([]) == "no casts recorded\n"
 
     # Two rows of the same ritual in the same project, minutes apart, are one
     # piece of work carried on — and nothing said so before.
@@ -143,30 +145,30 @@ class TestListing:
         carried.cast_id = "c2beef0011"
         carried.resumed_from = "c1abcdef99"
 
-        line = listing([RunRecord(hello=carried)])
+        line = _LINES.listing([RunRecord(hello=carried)])
 
         assert "↳ c1abcdef" in line
 
     @staticmethod
     def test_a_first_cast_carries_on_from_nothing():
-        assert "↳" not in listing([RunRecord(hello=_hello())])
+        assert "↳" not in _LINES.listing([RunRecord(hello=_hello())])
 
     # A run the daemon could not write part of is still resumable and still
     # listed, and this is the only place an operator learns it lost something.
     @staticmethod
     def test_a_run_that_lost_part_of_its_log_says_so():
-        assert "◌ gap" in listing([RunRecord(hello=_hello(), gapped=True)])
+        assert "◌ gap" in _LINES.listing([RunRecord(hello=_hello(), gapped=True)])
 
     @staticmethod
     def test_an_intact_run_says_nothing_about_gaps():
-        assert "◌" not in listing([RunRecord(hello=_hello())])
+        assert "◌" not in _LINES.listing([RunRecord(hello=_hello())])
 
     # A run whose record is gone is still a row — its id is what the operator
     # has to go on, and its directory's time is the only time it has.
     @staticmethod
     @pytest.mark.usefixtures("_tokyo")
     def test_a_damaged_run_is_a_row_with_only_its_id():
-        line = listing([DamagedRun(cast_id="c1abcdef99", seen_at=_WHEN)])
+        line = _LINES.listing([DamagedRun(cast_id="c1abcdef99", seen_at=_WHEN)])
 
         assert line == "c1abcdef  ?  damaged           2026-01-01 21:00\n"
 
@@ -183,7 +185,8 @@ class TestTheList:
         _medium(view, "coding", ago=61)
 
         row = _row(
-            paint(listed=[view], focus=None, project=None, now=_WHEN), "merge_ready"
+            _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN),
+            "merge_ready",
         )
 
         assert "running" in row
@@ -204,7 +207,9 @@ class TestTheList:
         )
 
         listed = _rows(
-            paint(listed=ordered([busy, asking]), focus=None, project=None, now=_WHEN)
+            _LINES.paint(
+                listed=ordered([busy, asking]), focus=None, project=None, now=_WHEN
+            )
         )
 
         assert "triage" in listed[0]
@@ -220,7 +225,9 @@ class TestTheList:
             cast_id="sweep", request_id="w1", child="c9abcdef99"
         )
 
-        row = _row(paint(listed=[sweep], focus=None, project=None, now=_WHEN), "sweep")
+        row = _row(
+            _LINES.paint(listed=[sweep], focus=None, project=None, now=_WHEN), "sweep"
+        )
 
         assert "on child" in row
         assert "on c9abcdef" in row
@@ -234,7 +241,7 @@ class TestTheList:
         _step(view, "compose", ago=760, status="ok")
 
         row = _row(
-            paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
+            _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
         )
 
         assert "aborted" in row
@@ -246,8 +253,8 @@ class TestTheList:
         _step(view, "attempt", ago=50, status="error", error="3 tests still red")
         _step(view, "triage", ago=40)
 
-        painted = paint(listed=[view], focus=None, project=None, now=_WHEN)
-        drilled = paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
+        painted = _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
 
         assert "recovering" in _row(painted, "fix_demo")
         assert "1 recovering" in painted
@@ -258,7 +265,7 @@ class TestTheList:
         view = _running("fix_demo", ago=60)
         _step(view, "attempt", ago=50, status="cancelled")
 
-        drilled = paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
 
         assert "⊘ attempt" in drilled
 
@@ -267,7 +274,7 @@ class TestTheList:
         view = _running("fix_demo", ago=60)
         _medium(view, "shell", ago=50, status="reported")
 
-        drilled = paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
 
         assert "✗ shell" in drilled
 
@@ -276,7 +283,7 @@ class TestTheList:
         view = _running("fix_demo", ago=60)
         _medium(view, "shell", ago=50, status="error")
 
-        drilled = paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
 
         assert "✗ shell" in drilled
 
@@ -286,7 +293,7 @@ class TestTheList:
         _medium(view, "shell", ago=50, status="cancelled")
         _medium(view, "coding", ago=40, status="ok")
 
-        drilled = paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="fix_demo", project=None, now=_WHEN)
 
         assert "⊘ shell" in drilled
         assert "↳ coding" in drilled
@@ -299,7 +306,7 @@ class TestTheList:
         _step(view, "triage", ago=40, status="ok")
 
         row = _row(
-            paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
+            _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
         )
 
         assert "running" in row
@@ -312,7 +319,9 @@ class TestTheList:
         _step(view, "ping_it", ago=3595, status="ok")
         view.status = "ok"
 
-        row = _row(paint(listed=[view], focus=None, project=None, now=_WHEN), "ping")
+        row = _row(
+            _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN), "ping"
+        )
 
         assert "done" in row
         # It began an hour ago and its one rite finished ten seconds later, so
@@ -332,8 +341,8 @@ class TestTheList:
             detail="does not validate:\n  Invalid JSON: expected ident\n  see docs",
         )
 
-        listed = paint(listed=[view], focus=None, project=None, now=_WHEN)
-        drilled = paint(listed=[view], focus="planned", project=None, now=_WHEN)
+        listed = _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN)
+        drilled = _LINES.paint(listed=[view], focus="planned", project=None, now=_WHEN)
 
         assert "failed" in _row(listed, "planned")
         assert "Invalid JSON" not in listed
@@ -347,7 +356,9 @@ class TestTheList:
         for view in ended:
             view.status = "ok"
 
-        painted = paint(listed=ordered(ended), focus=None, project=None, now=_WHEN)
+        painted = _LINES.paint(
+            listed=ordered(ended), focus=None, project=None, now=_WHEN
+        )
 
         assert "vekna — 15 done" in painted
         assert "… 3 older" in painted
@@ -359,7 +370,7 @@ class TestTheList:
     # and none of them is the one that can be dropped for space.
     @staticmethod
     def test_no_running_cast_is_ever_dropped_for_space():
-        painted = paint(
+        painted = _LINES.paint(
             listed=[_running(f"job{n}", ago=60) for n in range(_MANY)],
             focus=None,
             project=None,
@@ -378,7 +389,7 @@ class TestTheList:
         view.hello.project = "/code/vekna/.git"
 
         row = _row(
-            paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
+            _LINES.paint(listed=[view], focus=None, project=None, now=_WHEN), "fix_demo"
         )
 
         assert "vekna" in row
@@ -386,7 +397,9 @@ class TestTheList:
 
     @staticmethod
     def test_nothing_running_says_where_casts_come_from():
-        assert "vekna cast <ritual>" in paint(listed=[], focus=None, project=None)
+        assert "vekna cast <ritual>" in _LINES.paint(
+            listed=[], focus=None, project=None
+        )
 
 
 class TestControlCodes:
@@ -397,7 +410,7 @@ class TestControlCodes:
         _step(view, "ga\x1b[31mte", ago=30)
         view.rites["ga\x1b[31mte"].lines.append((False, "sa\x1b[31mid"))
 
-        painted = paint(listed=[view], focus=focus, project=None, now=_WHEN)
+        painted = _LINES.paint(listed=[view], focus=focus, project=None, now=_WHEN)
 
         assert "gate" in painted
         assert "\x1b[31m" not in painted
@@ -410,7 +423,7 @@ class TestControlCodes:
         rite.started.summary = "ru\x1b[31mff"
         rite.lines.append((False, "sa\x1b[31mid"))
 
-        read = recorded(view)
+        read = _LINES.recorded(view)
 
         assert "gate  ruff  — boom" in read
         assert "── gate (error) ──\nsaid\n" in read
@@ -426,7 +439,7 @@ class TestDrilledIn:
         view.rites["r1"] = _rite("r1", parent_id="r2")
         view.rites["r2"] = _rite("r2", parent_id="r1")
 
-        painted = paint(listed=[view], focus="c1abcdef99", project=None)
+        painted = _LINES.paint(listed=[view], focus="c1abcdef99", project=None)
 
         assert "rite-r1" in painted
         assert "rite-r2" in painted
@@ -437,7 +450,7 @@ class TestDrilledIn:
         carried.cast_id = "c2beef0011"
         carried.resumed_from = "c1abcdef99"
 
-        painted = paint(
+        painted = _LINES.paint(
             listed=[CastView(hello=carried)], focus="c2beef0011", project=None
         )
 
@@ -449,7 +462,7 @@ class TestDrilledIn:
         child.cast_id = "c2beef0011"
         child.enqueued_by = "c1abcdef99"
 
-        painted = paint(
+        painted = _LINES.paint(
             listed=[CastView(hello=child)], focus="c2beef0011", project=None
         )
 
@@ -461,6 +474,8 @@ class TestDrilledIn:
         kept.cast_id = "c2beef0011"
         kept.vigil = "prwatch"
 
-        painted = paint(listed=[CastView(hello=kept)], focus="c2beef0011", project=None)
+        painted = _LINES.paint(
+            listed=[CastView(hello=kept)], focus="c2beef0011", project=None
+        )
 
         assert "c2beef00  vigil prwatch" in painted

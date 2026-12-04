@@ -15,7 +15,9 @@ from textual.pilot import Pilot
 from textual.widgets import Tree
 from textual.widgets.tree import TreeNode
 
+from vekna.gates.cli.page import Page
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
+from vekna.mills.book import contents, words
 from vekna.mills.hub import Hub
 from vekna.wire import (
     VERSION,
@@ -246,6 +248,7 @@ def _window() -> VeknaApp:
 
     return VeknaApp(
         casts=hub,
+        page=Page(words=words, book=contents),
         opened=Opened(
             project=f"{_SHOP}/.git",
             root=_SHOP,

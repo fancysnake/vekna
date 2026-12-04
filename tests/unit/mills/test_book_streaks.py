@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vekna.gates.cli.streaks import streaks
+from vekna.mills.book.streaks import streaks
 from vekna.pacts.casts import CastView
 from vekna.wire import CastHello
 

@@ -14,8 +14,9 @@ import click
 from click import Group
 
 from vekna.gates.cli.commands import tended
-from vekna.gates.cli.dashboard import Dashboard
-from vekna.gates.cli.screen import listing, recorded
+from vekna.gates.cli.dashboard import Dashboard, Home
+from vekna.gates.cli.page import Page
+from vekna.gates.cli.screen import LineView
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
 from vekna.inits.daemon import CLI_MODULE, serve_daemon, stop_daemon, summon
 from vekna.links.circle_config import MACHINE_KEYS, circle_problems
@@ -35,6 +36,7 @@ from vekna.links.terminal import Terminal
 from vekna.links.vigil_config import vigil_problems
 from vekna.links.window_config import history_after, window_problems
 from vekna.links.worktrees import branch_of
+from vekna.mills.book import contents, words
 from vekna.mills.hub import Hub, replayed
 from vekna.pacts.screen import Screen
 from vekna.wire import (
@@ -266,7 +268,9 @@ async def _spawn_cast(cast_id: str, *, cwd: str, flags: list[str]) -> int:
 def _log(cast_id: str | None) -> None:
     journal = Journal(default_runs_root())
     if cast_id is None:
-        click.echo(listing(journal.recent(limit=_RECENT)), nl=False)
+        click.echo(
+            LineView(words=words).listing(journal.recent(limit=_RECENT)), nl=False
+        )
         return
     if (found := _resolved(journal, cast_id)) is None:
         message = f"cast {cast_id!r} is not in the journal — `vekna log` has the ids"
@@ -278,7 +282,7 @@ def _log(cast_id: str | None) -> None:
     if view is None:
         message = f"cast {cast_id!r} has no readable events {said}".rstrip()
         raise click.ClickException(message)
-    click.echo(recorded(view) + said, nl=False)
+    click.echo(LineView(words=words).recorded(view) + said, nl=False)
 
 
 # What `vekna log` and the aborted row print is the id cut short, so what comes
@@ -394,9 +398,9 @@ async def window(*, debug: bool = False, screen: Screen | None = None) -> int:
     line = await _opened(opening=SurfaceHello(), debug=debug)
     dashboard = Dashboard(
         casts=hub,
+        words=words,
         screen=screen if screen is not None else Terminal(),
-        project=await project_of(Path.cwd()),
-        root=str(Path.cwd()),
+        home=Home(project=await project_of(Path.cwd()), root=str(Path.cwd())),
         send=line.send,
     )
     if line.note:
@@ -420,6 +424,7 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
     after, ignored = history_after(Path.cwd())
     app = VeknaApp(
         casts=hub,
+        page=Page(words=words, book=contents),
         opened=Opened(
             project=await project_of(Path.cwd()),
             root=str(Path.cwd()),

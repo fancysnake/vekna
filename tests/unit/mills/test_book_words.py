@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vekna.gates.cli.cast_text import began, printable
+from vekna.mills.book.words import began, printable
 from vekna.pacts.casts import CastView
 from vekna.wire import CastHello, CastStatus
 

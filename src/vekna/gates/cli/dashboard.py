@@ -4,13 +4,12 @@ import itertools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from vekna.pacts.casts import Casts, CastView
+from vekna.pacts.casts import Casts, CastView, CastWords
 from vekna.pacts.screen import Screen
 from vekna.wire import WireMessage
 
-from .cast_text import top_prompt
 from .commands import request_cast, send_answer
-from .screen import ordered, paint, scoped
+from .screen import LineView, ordered, scoped
 
 # Long enough that a streaming rite does not repaint per line, short enough that
 # the view reads as live.
@@ -43,24 +42,38 @@ class _Scope:
         return None if self.every else self.home
 
 
+# Where a window opened: its project, and the directory a ritual started from
+# it runs in.
+@dataclass(frozen=True)
+class Home:
+    project: str
+    root: str
+
+
+# What the view reads: the daemon's casts, and the lines that say them.
+@dataclass(frozen=True)
+class _Reads:
+    casts: Casts
+    lines: LineView
+
+
 # What the operator does with the view, and nothing about where the events came
 # from: it reads casts and paints a screen, each through a protocol.
 class Dashboard:
-    # `send` is the window's line to the daemon, and `root` the directory it was
-    # opened in, which is where a ritual it starts runs.
+    # `send` is the window's line to the daemon.
     def __init__(
         self,
         *,
         casts: Casts,
+        words: CastWords,
         screen: Screen,
-        project: str,
-        root: str,
+        home: Home,
         send: Callable[[WireMessage], None],
     ) -> None:
-        self._casts = casts
+        self._reads = _Reads(casts=casts, lines=LineView(words=words))
         self._screen = screen
         self._send = send
-        self._scope = _Scope(home=project, root=root)
+        self._scope = _Scope(home=home.project, root=home.root)
         self._note = ""
         self._changed = asyncio.Event()
         self._done = asyncio.Event()
@@ -173,9 +186,9 @@ class Dashboard:
         view = (
             None
             if self._scope.focus is None
-            else self._casts.casts.get(self._scope.focus)
+            else self._reads.casts.casts.get(self._scope.focus)
         )
-        if view is None or (prompt := top_prompt(view)) is None:
+        if view is None or (prompt := self._reads.lines.words.top_prompt(view)) is None:
             self._note = "nothing to answer — open a waiting cast first"
             return
         if (
@@ -186,7 +199,9 @@ class Dashboard:
     # Worked out once for both the listing and the number typed against it, or
     # the number picks the cast above the one it is next to.
     def _listed(self) -> list[CastView]:
-        return ordered(scoped(list(self._casts.casts.values()), self._scope.project))
+        return ordered(
+            scoped(list(self._reads.casts.casts.values()), self._scope.project)
+        )
 
     def _nth(self, index: int) -> str | None:
         found = self._listed()
@@ -198,7 +213,7 @@ class Dashboard:
     # The note is shown once and then it has been said.
     def _show(self) -> None:
         self._screen.show(
-            paint(
+            self._reads.lines.paint(
                 listed=self._listed(),
                 focus=self._scope.focus,
                 project=self._scope.project,

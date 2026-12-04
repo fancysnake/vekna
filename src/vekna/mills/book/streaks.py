@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from vekna.pacts.casts import CastView
 
-from .cast_text import live
+from .words import live
 
 # The ages that end a slot in the first day; from 12 hours on, each whole day of
 # age is one slot.

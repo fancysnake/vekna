@@ -1,7 +1,8 @@
-from collections import deque
-from collections.abc import Iterator
+from collections import Counter, deque
+from collections.abc import Iterator, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import PurePath
 from typing import Literal, Protocol
 
@@ -179,3 +180,127 @@ class Casts(Protocol):
 class CastBoard(Casts, Protocol):
     def apply(self, message: CastMessage) -> None: ...
     def tell(self, cast_id: str, message: WireMessage) -> bool: ...
+
+
+# The word, not the glyph: the list is read across a row of casts, and "aborted"
+# says in one column what ⚠ needs a legend for. Glyphs stay in the rite tree,
+# where the tree shape carries the rest of the meaning.
+Word = Literal[
+    "queued",
+    "running",
+    "waiting",
+    "on child",
+    "recovering",
+    "done",
+    "failed",
+    "aborted",
+]
+
+Kind = Literal["project", "ritual", "cast", "more", "rite", "day", "finished"]
+
+HOLDS_CASTS: frozenset[Kind] = frozenset({"project", "ritual", "finished", "day"})
+
+
+# What happens under a node: a fold hides the node's children, and these are
+# what it says instead, each cast under the word its own line says. A cast that
+# ended is counted only when it failed and is not marked seen.
+Counts = Counter[Word]
+
+
+# One line of the contents. The key is stable across repaints, so the cursor and
+# the operator's folds stay on the line they were put on. A folded line keeps
+# its children and is drawn without them, so what `w` and `t` reach into a fold
+# for is still there. A project, ritual, `finished` or day line holds every
+# cast under it, newest first. A cast line holds its streak, newest first: the
+# casts before it that ended as it did, which it stands for. It has no name:
+# its arguments are on the right page, where there is room for them.
+@dataclass(frozen=True)
+class Entry:  # pylint: disable=too-many-instance-attributes
+    key: str
+    kind: Kind
+    name: str
+    counts: Counts
+    folded: bool = False
+    view: CastView | None = None
+    rite: RiteView | None = None
+    views: tuple[CastView, ...] = ()
+    project: str | None = None
+    streak: tuple[CastView, ...] = ()
+    children: tuple["Entry", ...] = ()
+
+    @property
+    def shown(self) -> tuple["Entry", ...]:
+        return () if self.folded else self.children
+
+    # The one cast the line speaks for: a ritual line's newest, else the cast
+    # the line belongs to. None for any other line that holds many.
+    @property
+    def stands_for(self) -> CastView | None:
+        return self.views[0] if self.kind == "ritual" else self.view
+
+    # Every cast under the line, folded away or not.
+    @property
+    def casts(self) -> tuple[str, ...]:
+        own = () if self.view is None else (self.view.hello.cast_id,)
+        # A rite line is its cast's, so only a cast or a group adds to it.
+        return own + tuple(
+            cast
+            for child in self.children
+            if child.kind == "cast" or child.kind in HOLDS_CASTS
+            for cast in child.casts
+        )
+
+
+# How the contents are read: the lines the operator toggled away from how they
+# start — a cast starts closed to one line, every other line starts open — the
+# tree view or the history view, how long after it ended a cast moves from the
+# one to the other, and the cast kept open whatever was toggled: it shows its
+# rite tree, and every line it hangs under shows it.
+@dataclass
+class Reading:
+    history_after: timedelta
+    toggled: set[str] = field(default_factory=set)
+    history: bool = False
+    kept_open: str | None = None
+
+
+# A cast said in words: what it is doing, since when and for how long, and the
+# text a ritual wrote made safe to show. Every surface says a cast with these.
+class CastWords(Protocol):
+    def live(self, view: CastView) -> bool: ...
+    def top_prompt(self, view: CastView) -> Prompt | None: ...
+    def innermost(
+        self, view: CastView, category: str | None = None
+    ) -> RiteView | None: ...
+    def printable(self, text: str) -> str: ...
+    def given(self, rite: RiteView) -> str: ...
+    def clipped(self, text: str, width: int) -> str: ...
+    def word(self, view: CastView) -> Word: ...
+    def began(self, view: CastView, now: datetime) -> str: ...
+    def clock(self, seconds: float) -> str: ...
+    def ended(self, view: CastView) -> datetime: ...
+    def elapsed(self, view: CastView, now: datetime) -> str: ...
+    def tallied(self, states: Counter[Word]) -> list[tuple[int, Word]]: ...
+    def counted(self, casts: Sequence[CastView]) -> str: ...
+    def labelled(self, hello: CastHello) -> str: ...
+    def carried(self, hello: CastHello) -> str: ...
+
+
+# The book's contents: the casts as the lines a surface draws, and the folds
+# that fit them to a page.
+class Book(Protocol):
+    def contents(
+        self, casts: Sequence[CastView], reading: Reading, now: datetime
+    ) -> list[Entry]: ...
+    def historic(self, view: CastView, reading: Reading, now: datetime) -> bool: ...
+    def rite_tree(
+        self, view: CastView, folded: AbstractSet[str] = frozenset()
+    ) -> list[Entry]: ...
+    def fitted(
+        self, *, casts: Sequence[CastView], reading: Reading, now: datetime, rows: int
+    ) -> set[str]: ...
+    def folded_all(
+        self, *, casts: Sequence[CastView], reading: Reading, now: datetime
+    ) -> set[str]: ...
+    def walked(self, entries: Sequence[Entry]) -> list[tuple[Entry, str | None]]: ...
+    def cast_key(self, cast_id: str) -> str: ...

@@ -14,7 +14,16 @@ from textual.widgets import Input, Static, Tree
 from textual.widgets.tree import TreeNode
 from typing_extensions import override
 
-from vekna.pacts.casts import Casts, CastView, checkout, named
+from vekna.pacts.casts import (
+    Book,
+    Casts,
+    CastView,
+    CastWords,
+    Entry,
+    Reading,
+    checkout,
+    named,
+)
 from vekna.wire import (
     CastCancelRequested,
     CastSeen,
@@ -24,19 +33,8 @@ from vekna.wire import (
     WireMessage,
 )
 
-from .cast_text import clock, counted, labelled, live, top_prompt
 from .commands import cast_again, request_cast, send_answer
-from .contents import (
-    Entry,
-    Reading,
-    cast_key,
-    contents,
-    fitted,
-    folded_all,
-    historic,
-    walked,
-)
-from .page import LEAVES, head, holder, line_text, output, taken_head, taken_output
+from .page import LEAVES, Page, holder
 from .pane import Output
 from .screen import ordered, scoped
 
@@ -81,11 +79,8 @@ def _hint(old: int = 0, *, every: bool = False) -> str:
     )
 
 
-def _taken_hint(view: CastView) -> str:
-    return (
-        f"taken over {labelled(view.hello)} · enter answers"
-        f" · {LEAVES} and hands the prompts back"
-    )
+def _taken_hint(label: str) -> str:
+    return f"taken over {label} · enter answers · {LEAVES} and hands the prompts back"
 
 
 # The contents tree. Its folds are the window's own, not the widget's: space
@@ -200,9 +195,10 @@ class _Scope:
         self.to_fit = self.opened.fit
         self.fit_asked_at = monotonic()
 
-    def settled(self, casts: Casts) -> bool:
+    def settled(self, casts: Casts, words: CastWords) -> bool:
         views = casts.casts.values()
-        if (seen := (len(views), sum(live(view) for view in views))) != self.seen:
+        running = sum(words.live(view) for view in views)
+        if (seen := (len(views), running)) != self.seen:
             self.seen, self.seen_at = seen, monotonic()
         at = monotonic()
         return (
@@ -261,6 +257,22 @@ class _Pause:
 class _Read:
     ignored: str = ""
     branches: dict[str, str | None] = field(default_factory=dict)
+
+
+# What the window reads: the daemon's casts, and the page that says them with
+# its words and its contents.
+@dataclass(frozen=True)
+class _Reads:
+    casts: Casts
+    page: Page
+
+    @property
+    def words(self) -> CastWords:
+        return self.page.words
+
+    @property
+    def book(self) -> Book:
+        return self.page.book
 
 
 # What the window is showing and what it has done: the folds of the contents,
@@ -377,10 +389,16 @@ class VeknaApp(App[None]):
     ]
 
     def __init__(
-        self, *, casts: Casts, opened: Opened, daemon: ToDaemon, outside: Outside
+        self,
+        *,
+        casts: Casts,
+        page: Page,
+        opened: Opened,
+        daemon: ToDaemon,
+        outside: Outside,
     ) -> None:
         super().__init__()
-        self._casts = casts
+        self._reads = _Reads(casts=casts, page=page)
         self._scope = _Scope(opened=opened)
         self._daemon = daemon
         self._outside = outside
@@ -463,9 +481,8 @@ class VeknaApp(App[None]):
 
     def action_close_command(self) -> None:
         if (view := self._taken()) is not None:
-            self._leave(
-                view, f"left {labelled(view.hello)} — its prompts are handed back"
-            )
+            label = self._reads.words.labelled(view.hello)
+            self._leave(view, f"left {label} — its prompts are handed back")
             return
         self._close_line()
 
@@ -499,9 +516,9 @@ class VeknaApp(App[None]):
         reading = self._view.reading
         now = self._outside.now()
         if not reading.history and not any(
-            historic(view, reading, now) for view in self._listed()
+            self._reads.book.historic(view, reading, now) for view in self._listed()
         ):
-            after = clock(reading.history_after.total_seconds())
+            after = self._reads.words.clock(reading.history_after.total_seconds())
             self.say(f"no history yet — a cast moves there {after} after it ends")
             return
         reading.history = not reading.history
@@ -522,7 +539,7 @@ class VeknaApp(App[None]):
     # to how it starts.
     def action_fold_all(self) -> None:
         reading = self._view.reading
-        reading.toggled = folded_all(
+        reading.toggled = self._reads.book.folded_all(
             casts=self._listed(), reading=reading, now=self._outside.now()
         )
         self.changed()
@@ -562,7 +579,7 @@ class VeknaApp(App[None]):
             self._view.arming = None
             self.say("only a running cast can be cancelled")
             return
-        named_cast = labelled(view.hello)
+        named_cast = self._reads.words.labelled(view.hello)
         if self._view.arming != view.hello.cast_id:
             self._view.arming = view.hello.cast_id
             self.say(f"x again cancels {named_cast}")
@@ -583,7 +600,7 @@ class VeknaApp(App[None]):
         refused = await self._daemon.mark(
             CastSeen(cast_id=view.hello.cast_id, seen=seen)
         )
-        named_cast = labelled(view.hello)
+        named_cast = self._reads.words.labelled(view.hello)
         marked = f"marked {named_cast} seen" if seen else f"unmarked {named_cast}"
         self.say(refused or marked)
         self.changed()
@@ -607,7 +624,7 @@ class VeknaApp(App[None]):
         claims = self._view.claims
         found = self._waiting()
         view = found[0] if found is not None else self._focused()
-        if view is None or not live(view):
+        if view is None or not self._reads.words.live(view):
             self.say(_NOTHING_TO_TAKE)
             return
         claims.taken = view.hello.cast_id
@@ -615,7 +632,7 @@ class VeknaApp(App[None]):
         self._w.contents.disabled = True
         self._w.ask.answer.display = True
         self._w.ask.answer.focus()
-        self.say(f"took over {labelled(view.hello)}")
+        self.say(f"took over {self._reads.words.labelled(view.hello)}")
         self.changed()
 
     @on(Input.Changed, "#answer")
@@ -699,7 +716,7 @@ class VeknaApp(App[None]):
         return refused is None
 
     def _taken(self) -> CastView | None:
-        return self._casts.casts.get(self._view.claims.taken or "")
+        return self._reads.casts.casts.get(self._view.claims.taken or "")
 
     # The line under the cursor.
     def _entry(self) -> Entry | None:
@@ -714,7 +731,7 @@ class VeknaApp(App[None]):
         entry = self._entry()
         if entry is None or entry.view is None:
             return None
-        return self._casts.casts.get(entry.view.hello.cast_id)
+        return self._reads.casts.casts.get(entry.view.hello.cast_id)
 
     # The first cast under the cursor that asks, a folded one included: a fold
     # says it asks, so it answers too. A cast taken over is the only one asked.
@@ -727,8 +744,11 @@ class VeknaApp(App[None]):
         else:
             return None
         for cast_id in casts:
-            view = self._casts.casts.get(cast_id)
-            if view is not None and (prompt := top_prompt(view)) is not None:
+            view = self._reads.casts.casts.get(cast_id)
+            if (
+                view is not None
+                and (prompt := self._reads.words.top_prompt(view)) is not None
+            ):
                 return view, prompt.request
         return None
 
@@ -754,8 +774,8 @@ class VeknaApp(App[None]):
         claims = self._view.claims
         if claims.taken is None:
             return
-        view = self._casts.casts[claims.taken]
-        if not live(view):
+        view = self._reads.casts.casts[claims.taken]
+        if not self._reads.words.live(view):
             self._leave(view, "the cast taken over has ended")
             return
         for request_id, prompt in view.waiting.items():
@@ -769,7 +789,10 @@ class VeknaApp(App[None]):
         elif (
             monotonic() - claims.idle_since >= self._scope.opened.quiet.total_seconds()
         ):
-            self._leave(view, f"left {labelled(view.hello)} — it asks nothing more")
+            self._leave(
+                view,
+                f"left {self._reads.words.labelled(view.hello)} — it asks nothing more",
+            )
 
     # Heard back from the daemon or not, every claim still open goes. A cast
     # that ended waits on nothing, so it has none to hand back.
@@ -807,13 +830,14 @@ class VeknaApp(App[None]):
 
     def _listed(self) -> list[CastView]:
         project = None if self._scope.every else self._scope.project
-        return ordered(scoped(list(self._casts.casts.values()), project))
+        return ordered(scoped(list(self._reads.casts.casts.values()), project))
 
     async def _look_up_branches(self) -> None:
         roots = {
             view.hello.project_root
             for view in self._listed()
-            if live(view) or view.hello.project_root not in self._view.read.branches
+            if self._reads.words.live(view)
+            or view.hello.project_root not in self._view.read.branches
         }
         found = await asyncio.gather(*(self._outside.branch_of(root) for root in roots))
         self._view.read.branches.update(zip(roots, found, strict=True))
@@ -840,7 +864,7 @@ class VeknaApp(App[None]):
         self._view.read.ignored = ignored
         if after != self._view.reading.history_after:
             self._view.reading.history_after = after
-            moved = clock(after.total_seconds())
+            moved = self._reads.words.clock(after.total_seconds())
             notes.append(f"a cast now moves to history {moved} after it ends")
             self.changed()
         if notes:
@@ -855,7 +879,7 @@ class VeknaApp(App[None]):
         mounted = self._w.contents.is_mounted
         if mounted and not self._view.dirty:
             self._w.log.keep_end()
-        settled = self._scope.settled(self._casts)
+        settled = self._scope.settled(self._reads.casts, self._reads.words)
         if not self._view.dirty or not mounted:
             return
         if self._scope.to_fit and not settled:
@@ -865,27 +889,38 @@ class VeknaApp(App[None]):
         listed = self._listed()
         now = self._outside.now()
         where = "all projects" if self._scope.every else named(self._scope.project)
-        self._w.foot.scope.update(f"{counted(listed) or 'no casts'}  ({where})")
+        self._w.foot.scope.update(
+            f"{self._reads.words.counted(listed) or 'no casts'}  ({where})"
+        )
         reading = self._view.reading
         if self._scope.to_fit and listed and (rows := self._w.contents.size.height):
             self._scope.to_fit = False
-            reading.toggled = fitted(casts=listed, reading=reading, now=now, rows=rows)
-        old = sum(historic(view, reading, now) for view in listed)
+            reading.toggled = self._reads.book.fitted(
+                casts=listed, reading=reading, now=now, rows=rows
+            )
+        old = sum(self._reads.book.historic(view, reading, now) for view in listed)
         self._w.foot.hint.update(
-            _hint(old, every=self._scope.every) if taken is None else _taken_hint(taken)
+            _hint(old, every=self._scope.every)
+            if taken is None
+            else _taken_hint(self._reads.words.labelled(taken.hello))
         )
         self._paint_contents(listed, now)
         self._paint_ask(listed, self._focused())
         if taken is not None:
-            self._w.head.update(taken_head(taken))
+            self._w.head.update(self._reads.page.taken_head(taken))
             self._w.log.show(
-                page=cast_key(taken.hello.cast_id),
-                said=taken_output(taken, self._view.claims.mine),
+                page=self._reads.book.cast_key(taken.hello.cast_id),
+                said=self._reads.page.taken_output(taken, self._view.claims.mine),
             )
             return
         entry = self._entry()
-        self._w.head.update(head(entry, branches=self._view.read.branches, now=now))
-        self._w.log.show(page=None if entry is None else entry.key, said=output(entry))
+        self._w.head.update(
+            self._reads.page.head(entry, branches=self._view.read.branches, now=now)
+        )
+        self._w.log.show(
+            page=None if entry is None else entry.key,
+            said=self._reads.page.output(entry),
+        )
 
     # Rebuilt only when a line comes or goes, relabelled otherwise, so the
     # cursor stays on the line the operator put it on. When its line goes, the
@@ -895,20 +930,24 @@ class VeknaApp(App[None]):
         drawn, reading = self._view.drawn, self._view.reading
         history = reading.history
         here = self._scope.project if self._scope.every else None
-        lines = walked(contents(listed, reading, now))
+        lines = self._reads.book.walked(self._reads.book.contents(listed, reading, now))
         entries = {entry.key: entry for entry, _ in lines}
         shape = tuple((entry.key, parent, bool(entry.shown)) for entry, parent in lines)
         if shape == drawn.shape:
             drawn.entries = entries
             for key, node in drawn.nodes.items():
-                node.set_label(line_text(entries[key], now, history=history, here=here))
+                node.set_label(
+                    self._reads.page.line_text(
+                        entries[key], now, history=history, here=here
+                    )
+                )
             return
         tree = self._w.contents
         tree.clear()
         nodes: dict[str, TreeNode[str]] = {}
         for entry, parent in lines:
             under = nodes[parent] if parent is not None else tree.root
-            text = line_text(entry, now, history=history, here=here)
+            text = self._reads.page.line_text(entry, now, history=history, here=here)
             nodes[entry.key] = (
                 under.add(text, data=entry.key, expand=True)
                 if entry.shown
@@ -935,9 +974,14 @@ class VeknaApp(App[None]):
         taken = self._view.claims.taken is not None
         others = [other for other in listed if other.waiting and other is not view]
         text = ""
-        if view is not None and (prompt := top_prompt(view)) is not None and not taken:
+        if (
+            view is not None
+            and (prompt := self._reads.words.top_prompt(view)) is not None
+            and not taken
+        ):
             holds = holder(view, prompt, self._view.claims.mine)
-            text = f"⏸ {labelled(view.hello)} asks · {holds} · t answers it"
+            asks = f"{self._reads.words.labelled(view.hello)} asks"
+            text = f"⏸ {asks} · {holds} · t answers it"
         elif others and not taken:
             many = "1 cast waits" if len(others) == 1 else f"{len(others)} casts wait"
             text = f"⏸ {many} on you · w goes to it"
@@ -946,7 +990,7 @@ class VeknaApp(App[None]):
         ask.here.update(text)
         too = ""
         if taken and len(others) == 1:
-            too = f"? {labelled(others[0].hello)} asks too"
+            too = f"? {self._reads.words.labelled(others[0].hello)} asks too"
         elif taken and others:
             too = f"? {len(others)} other casts ask too"
         ask.elsewhere.display = bool(too)
