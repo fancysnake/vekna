@@ -11,7 +11,7 @@ hk = { version = "2.13.0", workflow = "release.yml" }
 jq = "1.8.2"
 markdownlint-cli2 = "0.24.2"
 node = "26"
-pipx = "1.18.19"
+pipx = "1.19.2"
 "pipx:poetry" = "2.5.2"
 pkl = "0.33.1"
 python = "3.11"
