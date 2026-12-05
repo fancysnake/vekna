@@ -169,7 +169,11 @@ The hint line says how many casts the history view holds: `H history (4)`.
 While no cast is old enough, `H` stays in the tree view and says so.
 
 The history view groups casts by the day they ended, newest first. Both views
-hold what the daemon has seen since it started. `vekna log` has the rest.
+also hold every ended cast the journal still has, so a cast from before the
+daemon started is there too. The daemon keeps the newest 200 ended casts.
+
+A failure from before the daemon started counts as seen: it marks no fold, and
+`s` does not change it.
 
 [`history_after`](cli.md#vekna) sets how long an ended cast stays in the tree.
 

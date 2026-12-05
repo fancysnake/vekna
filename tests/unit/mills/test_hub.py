@@ -6,7 +6,7 @@ from typing import cast as as_type
 import pytest
 from pydantic import BaseModel
 
-from vekna.mills.hub import Hub, replayed
+from vekna.mills.hub import Hub, recalled, replayed
 from vekna.pacts.routing import Routed, Surface
 from vekna.wire import (
     AltarRequested,
@@ -21,6 +21,7 @@ from vekna.wire import (
     CastRefused,
     CastRequested,
     CastSeen,
+    CastStatus,
     CodingSlotRequested,
     DecideClaimed,
     DecideReleased,
@@ -34,6 +35,7 @@ from vekna.wire import (
     RiteDelta,
     RiteFinished,
     RiteStarted,
+    RunRecord,
     TreeBlocked,
     TreeFreed,
     VigilsRequested,
@@ -1326,3 +1328,100 @@ class TestVigils:
     @staticmethod
     def test_a_window_s_hub_keeps_no_vigils_to_pause():
         assert Hub().vigils(VigilsRequested(pause=True)) == VigilsState(paused=False)
+
+
+class TestRecalled:
+    @staticmethod
+    def test_a_failed_cast_reads_back_ended_seen_with_its_rites():
+        record = RunRecord(hello=_hello(), status="error", detail="exit 2")
+        events = [_hello(), _started(), CastGoodbye(cast_id="c1", status="error")]
+
+        [view], cut = recalled([record], {"c1": events}.__getitem__)
+
+        assert not cut
+        assert list(view.rites) == ["r1"]
+        assert view.ended == CastGoodbye(
+            cast_id="c1", status="error", detail="exit 2", seen=True
+        )
+        assert view.status == "error"
+
+    @staticmethod
+    def test_a_log_cut_before_its_goodbye_ends_as_its_record_says():
+        record = RunRecord(hello=_hello(), status="ok", result={"merged": 3})
+
+        [view], cut = recalled([record], lambda _: _cut(_hello(), _started()))
+
+        assert cut == ["c1"]
+        assert list(view.rites) == ["r1"]
+        assert view.ended == CastGoodbye(
+            cast_id="c1", status="ok", result={"merged": 3}, seen=True
+        )
+
+    @staticmethod
+    def test_a_log_that_stops_before_its_goodbye_without_an_error_is_cut():
+        record = RunRecord(hello=_hello(), status="ok")
+
+        _, cut = recalled([record], lambda _: [_hello(), _started()])
+
+        assert cut == ["c1"]
+
+    @staticmethod
+    def test_a_log_the_record_says_has_a_gap_is_cut():
+        record = RunRecord(hello=_hello(), status="ok", gapped=True)
+        events = [_hello(), CastGoodbye(cast_id="c1", status="ok")]
+
+        _, cut = recalled([record], lambda _: events)
+
+        assert cut == ["c1"]
+
+    @staticmethod
+    def test_a_record_with_no_log_is_still_a_cast():
+        record = RunRecord(hello=_hello(), status="disconnected")
+
+        [view], _ = recalled([record], lambda _: [])
+
+        assert view.hello == _hello()
+        assert view.status == "disconnected"
+
+    @staticmethod
+    @pytest.mark.parametrize("status", ["queued", "running"])
+    def test_a_cast_with_no_end_on_its_record_is_the_daemons(status: CastStatus):
+        record = RunRecord(hello=_hello(), status=status)
+
+        assert recalled([record], lambda _: [_hello()]) == ([], [])
+
+    @staticmethod
+    def test_a_cast_listed_after_a_running_one_is_still_recalled():
+        running = RunRecord(hello=_hello(), status="running")
+        ended = RunRecord(hello=_hello(), status="ok")
+
+        [view], _ = recalled([running, ended], lambda _: [_hello()])
+
+        assert view.status == "ok"
+
+
+class TestRecall:
+    @staticmethod
+    def test_a_recalled_cast_is_held():
+        hub = Hub()
+        [view], _ = recalled(
+            [RunRecord(hello=_hello(), status="ok")], lambda _: [_hello()]
+        )
+
+        hub.recall(view)
+
+        assert hub.casts == {"c1": view}
+
+    @staticmethod
+    def test_a_cast_the_hub_holds_stands():
+        hub = Hub()
+        hub.apply(_hello())
+        hub.apply(_started())
+        [view], _ = recalled(
+            [RunRecord(hello=_hello(), status="ok")], lambda _: [_hello()]
+        )
+
+        hub.recall(view)
+
+        assert hub.casts["c1"].ended is None
+        assert list(hub.casts["c1"].rites) == ["r1"]

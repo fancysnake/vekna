@@ -45,6 +45,7 @@ from vekna.wire import (
     RiteDelta,
     RiteFinished,
     RiteStarted,
+    RunRecord,
     TreeBlocked,
     TreeFreed,
     VigilsRequested,
@@ -254,6 +255,11 @@ class Hub(CastBoard, Routes):
         self._fan_out(view.ended)
         self._say(kind=request.kind, cast_id=request.cast_id, action="applied")
         return view.ended
+
+    # A cast read back from a journal. One the hub already holds stands: what
+    # the daemon says of a cast is newer than what the journal kept.
+    def recall(self, view: CastView) -> None:
+        self._casts.setdefault(view.hello.cast_id, view)
 
     # Told to every surface and to the cast, so whoever was answering it stops.
     def claim(self, surface: Surface, claimed: DecideClaimed) -> None:
@@ -563,7 +569,8 @@ def _replay_prompts(view: CastView) -> Iterator[WireMessage]:
 # why reading stopped early, if it did. A journal that ends in a frame cut
 # mid-write is what a crash leaves, and what landed before the cut is what a
 # reader came for, so the view is returned beside the error rather than lost to
-# it. No view is a journal with no event of the cast's own to read.
+# it. A log the disk refuses is reported the same way. No view is a journal with
+# no event of the cast's own to read.
 def replayed(
     cast_id: str, events: Iterable[WireMessage]
 ) -> tuple[CastView | None, str | None]:
@@ -572,6 +579,41 @@ def replayed(
         for event in events:
             if isinstance(event, CastMessage):
                 hub.apply(event)
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         cut = str(error)
     return hub.casts.get(cast_id), cut
+
+
+# Every cast the records hold as ended, and the ids of those whose log is cut
+# short: it stopped reading early or before the goodbye, or the record says part
+# was never written.
+def recalled(
+    records: Iterable[RunRecord], events: Callable[[str], Iterable[WireMessage]]
+) -> tuple[list[CastView], list[str]]:
+    views: list[CastView] = []
+    cut_ids: list[str] = []
+    for record in records:
+        # No end on the record: the daemon holds that cast. The record's ending
+        # stands over the log's, which a gap can leave without one. It is marked
+        # seen: the journal keeps no seen mark and the daemon marks only a cast
+        # it holds, so an old failure left unseen could never be cleared.
+        match record.status:
+            case "ok" | "error" | "disconnected":
+                ending = CastGoodbye(
+                    cast_id=record.hello.cast_id,
+                    status=record.status,
+                    detail=record.detail,
+                    result=record.result,
+                    seen=True,
+                )
+            case _:
+                continue
+        cast_id = record.hello.cast_id
+        view, cut = replayed(cast_id, events(cast_id))
+        view = view or CastView(hello=record.hello)
+        short = cut is not None or record.gapped or view.ended is None
+        _end(view, ending)
+        views.append(view)
+        if short:
+            cut_ids.append(cast_id)
+    return views, cut_ids
