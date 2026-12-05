@@ -72,3 +72,6 @@
   socket variables and ran `serve`, `cast` and `stop` was denied whole. Writing
   the ritual and a `run.sh` with the Write tool, then `mise exec -- bash run.sh`,
   went through.
+- `mutmut show` on a survivor a CI log names fails with `Could not find
+  mutant` while `mutants/` is from an older tree. `mutmut run
+  'vekna.mills.book.bookmarks.*'` regenerates it for that module alone.

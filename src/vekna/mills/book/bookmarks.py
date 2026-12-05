@@ -59,5 +59,5 @@ def _bookmark(views: list[CastView]) -> Bookmark:
 def turned(marks: Sequence[Bookmark], project: str | None, step: int) -> Bookmark:
     at = next((i for i, mark in enumerate(marks) if mark.project == project), None)
     if at is None:
-        return marks[0 if step > 0 else -1]
+        return marks[min(step, 0)]
     return marks[(at + step) % len(marks)]
