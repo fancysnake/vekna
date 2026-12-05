@@ -4,9 +4,8 @@ from typing import cast
 
 import pytest
 
-from vekna.gates.cli.contents import Counts, Entry, Kind
 from vekna.gates.cli.page import NO_CAST, cast_output, head
-from vekna.pacts.casts import CastView, RiteView
+from vekna.pacts.casts import CastView, Counts, Entry, Kind, RiteView
 from vekna.wire import CastHello, RiteStarted
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)

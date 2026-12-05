@@ -1,10 +1,7 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from vekna.pacts.casts import CastView, DamagedRun, RiteStatus, RiteView, Run, named
-from vekna.wire import SHORT_ID, DecideRequested, RunRecord, allowed_answers
-
-from .cast_text import (
+from vekna.mills.book.words import (
     carried,
     clipped,
     clock,
@@ -17,6 +14,8 @@ from .cast_text import (
     top_prompt,
     word,
 )
+from vekna.pacts.casts import CastView, DamagedRun, RiteStatus, RiteView, Run, named
+from vekna.wire import SHORT_ID, DecideRequested, RunRecord, allowed_answers
 
 _CAST_GLYPH = {
     "queued": "…",

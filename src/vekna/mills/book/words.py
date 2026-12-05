@@ -2,27 +2,13 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Literal
 
-from vekna.pacts.casts import CastView, Prompt, RiteView
+from vekna.pacts.casts import CastView, Prompt, RiteView, Word
 from vekna.wire import SHORT_ID, CastHello, CastStatus
 
 _RESUMED = "↳"
 _MINUTE = 60
 _HOUR = 3600
-# The word, not the glyph: the list is read across a row of casts, and "aborted"
-# says in one column what ⚠ needs a legend for. Glyphs stay in the rite tree,
-# where the tree shape carries the rest of the meaning.
-Word = Literal[
-    "queued",
-    "running",
-    "waiting",
-    "on child",
-    "recovering",
-    "done",
-    "failed",
-    "aborted",
-]
 _WORD: dict[CastStatus, Word] = {
     "queued": "queued",
     "running": "running",

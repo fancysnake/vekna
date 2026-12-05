@@ -54,7 +54,8 @@ Within a package, GLIMPSE layering names the roles, outermost → innermost:
 That arrow is the role ordering, **not** the import graph, which is stricter:
 `gates` and `links` may import only `pacts`, and `links` and `mills` are peers
 that may not import each other — `inits` joins them. `docs/architecture.md` has
-the matrix, and `import-linter` is what actually decides.
+the matrix, and `import-linter` is what actually decides. One exception: root's
+`gates` also import the pure `vekna.mills.book`.
 
 Import boundaries enforced by `import-linter` (`pyproject.toml`). Full layer
 map, layout, patterns, and drift flags:

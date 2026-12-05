@@ -14,7 +14,16 @@ from textual.widgets import Input, Static, Tree
 from textual.widgets.tree import TreeNode
 from typing_extensions import override
 
-from vekna.pacts.casts import Casts, CastView, checkout, named
+from vekna.mills.book.contents import (
+    cast_key,
+    contents,
+    fitted,
+    folded_all,
+    historic,
+    walked,
+)
+from vekna.mills.book.words import clock, counted, labelled, live, top_prompt
+from vekna.pacts.casts import Casts, CastView, Entry, Reading, checkout, named
 from vekna.wire import (
     CastCancelRequested,
     CastSeen,
@@ -24,18 +33,7 @@ from vekna.wire import (
     WireMessage,
 )
 
-from .cast_text import clock, counted, labelled, live, top_prompt
 from .commands import cast_again, request_cast, send_answer
-from .contents import (
-    Entry,
-    Reading,
-    cast_key,
-    contents,
-    fitted,
-    folded_all,
-    historic,
-    walked,
-)
 from .page import LEAVES, head, holder, line_text, output, taken_head, taken_output
 from .pane import Output
 from .screen import ordered, scoped

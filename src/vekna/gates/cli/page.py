@@ -4,11 +4,8 @@ from typing import assert_never
 
 from rich.text import Text
 
-from vekna.pacts.casts import CastView, Prompt, RiteStatus, RiteView
-from vekna.wire import SHORT_ID, CastHello, allowed_answers
-
-from .cast_text import (
-    Word,
+from vekna.mills.book.contents import rite_tree, walked
+from vekna.mills.book.words import (
     began,
     carried,
     clipped,
@@ -24,7 +21,16 @@ from .cast_text import (
     top_prompt,
     word,
 )
-from .contents import Counts, Entry, rite_tree, walked
+from vekna.pacts.casts import (
+    CastView,
+    Counts,
+    Entry,
+    Prompt,
+    RiteStatus,
+    RiteView,
+    Word,
+)
+from vekna.wire import SHORT_ID, CastHello, allowed_answers
 
 # A tree row holds the first line of an error, cut to this: the whole of it is
 # on the right page, where it wraps.

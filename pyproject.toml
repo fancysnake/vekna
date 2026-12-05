@@ -153,6 +153,8 @@ forbidden_modules = [
     "vekna.folio",
     "vekna.lexicon",
 ]
+# What every surface shows. It does no I/O, so a gate calls it directly.
+ignore_imports = ["vekna.gates.** -> vekna.mills.book.*"]
 
 [[tool.importlinter.contracts]]
 name = "links"

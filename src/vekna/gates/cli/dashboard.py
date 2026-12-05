@@ -4,11 +4,11 @@ import itertools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from vekna.mills.book.words import top_prompt
 from vekna.pacts.casts import Casts, CastView
 from vekna.pacts.screen import Screen
 from vekna.wire import WireMessage
 
-from .cast_text import top_prompt
 from .commands import request_cast, send_answer
 from .screen import ordered, paint, scoped
 
