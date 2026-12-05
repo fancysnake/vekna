@@ -36,6 +36,11 @@
   missed although it demonstrably runs. Reproduced in 21 lines outside pytest.
   `await asyncio.gather(*tasks, return_exceptions=True)` traces fine, so that is
   what the daemon uses.
+- A longer key hint in the window made three fitting tests fail: the hint
+  wraps to one more row once the bottom line's cast counts are drawn, which is
+  after the first fit read the tree's height. The first fit and a later one
+  then see different heights. Kept the hint as it was and put the key in the
+  bookmark bar.
 - `tingle`'s `type-cast` metric counts every symbol named `cast`, not just
   `typing.cast`. Naming a `CastView` parameter `cast` — the domain word this
   project is built on — read as +25 typing debt and failed `fullcheck`. Worked
@@ -67,3 +72,6 @@
   socket variables and ran `serve`, `cast` and `stop` was denied whole. Writing
   the ritual and a `run.sh` with the Write tool, then `mise exec -- bash run.sh`,
   went through.
+- `mutmut show` on a survivor a CI log names fails with `Could not find
+  mutant` while `mutants/` is from an older tree. `mutmut run
+  'vekna.mills.book.bookmarks.*'` regenerates it for that module alone.

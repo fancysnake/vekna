@@ -13,6 +13,11 @@ when.
 
 ### Added
 
+- **Bookmarks in the window**: a bar on the top line holds one bookmark for
+  each project with a cast that runs, is queued, asks, or failed and is not
+  marked seen. `tab` turns the window to the next one and `shift+tab` to the
+  one before, and both wrap round. A project with one such cast puts the
+  cursor on that cast. Each bookmark counts its casts as a folded line does.
 - **`C` in the window casts a ritual again**: on a cast, the command line opens
   with its ritual and the flags it was cast with; on a ritual, with the flags
   of its newest cast. Enter casts, and the line can be edited first. A cast of

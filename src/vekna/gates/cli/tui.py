@@ -14,6 +14,7 @@ from textual.widgets import Input, Static, Tree
 from textual.widgets.tree import TreeNode
 from typing_extensions import override
 
+from vekna.mills.book.bookmarks import bookmarks, turned
 from vekna.mills.book.contents import (
     cast_key,
     contents,
@@ -35,7 +36,7 @@ from vekna.wire import (
 
 from .commands import cast_again, request_cast, send_answer
 from .page import LEAVES, head, holder, line_text, output, taken_head, taken_output
-from .pane import Output
+from .pane import Output, Ribbons
 from .screen import ordered, scoped
 
 _COALESCE_SECONDS = 0.1
@@ -56,6 +57,7 @@ _NOTHING_WAITING = "nothing to answer — pick a waiting cast first"
 _ASKS_NOTHING = "the cast asks nothing right now"
 _NOTHING_TO_MARK = "only a failed cast can be marked seen"
 _NOTHING_TO_TAKE = "only a running cast can be taken over"
+_NO_BOOKMARKS = "no bookmarks — a project gets one while a cast of it is live"
 _ANSWER_HERE = "answer here"
 _TYPE_FIRST = "type an answer first"
 _QUESTION_CHANGED = "the question changed — your answer was not sent"
@@ -66,8 +68,9 @@ _VIGILS_UNSAID = (
     "the daemon did not say whether its vigils are paused: it is gone, or it"
     " predates pausing them"
 )
-# What `g` and `p` show: every project, or the one the window was opened in.
-_Shows = Literal["every", "opened"]
+# What `g`, `p` and tab show: every project, the one the window was opened in,
+# or the bookmark that many places on.
+_Shows = Literal["every", "opened", 1, -1]
 
 
 # `old` is how many ended casts the history view holds.
@@ -103,6 +106,8 @@ class Contents(Tree[str]):
         Binding("j", "cursor_down", show=False),
         Binding("k", "cursor_up", show=False),
         Binding("h", "cursor_parent", show=False),
+        Binding("tab", "app.scope(1)", show=False),
+        Binding("shift+tab", "app.scope(-1)", show=False),
     ]
 
 
@@ -278,8 +283,11 @@ class _View:
 # Where a waiting question shows: loud on top for the cast in view, and during
 # a takeover one line under the contents for the casts that ask elsewhere. The
 # taken cast's own question is in its output, and `answer` under it answers it.
+# `marks` is the bar of bookmarks above them, which says what asks in every
+# project.
 @dataclass
 class _Asks:
+    marks: Ribbons = field(default_factory=lambda: Ribbons(id="bookmarks"))
     answer: Input = field(
         default_factory=lambda: Input(
             id="answer", select_on_focus=False, placeholder=_ANSWER_HERE
@@ -324,7 +332,8 @@ class _Widgets:
 # ended alike as one line. `H`
 # turns it to the history view, the casts that ended long ago, by day. The
 # right page is the line under the cursor in full, and the output it is making.
-# A question waiting anywhere is the loud line on top. The command line shows
+# A question waiting anywhere is the loud line on top. Above it is a bookmark
+# for each project with a live cast: tab turns to the next. The command line shows
 # only while it is being typed into. `s` marks a failed cast seen, which takes
 # the red off its line and the cast out of every count of fails. `v` pauses the
 # daemon's vigils, so that what runs can end before `vekna stop`, and the
@@ -392,6 +401,7 @@ class VeknaApp(App[None]):
 
     @override
     def compose(self) -> ComposeResult:
+        yield self._w.ask.marks
         yield self._w.ask.here
         with Horizontal(id="body"):
             with Vertical(id="left"):
@@ -469,6 +479,9 @@ class VeknaApp(App[None]):
 
     def action_scope(self, shows: _Shows) -> None:
         if self._locked():
+            return
+        if isinstance(shows, int):
+            self._to_bookmark(shows)
             return
         if shows == "opened":
             self._turn_to(self._scope.opened.project)
@@ -552,6 +565,24 @@ class VeknaApp(App[None]):
                 self._move_to(keys[index])
                 return
         self.say("no cast is waiting on you")
+
+    # The window on the next bookmark's project, or the one before, with every
+    # line above its cast open and the cursor on that cast. The folds stay as
+    # the operator left them, so the tree is not fitted again.
+    def _to_bookmark(self, step: int) -> None:
+        reading = self._view.reading
+        casts = list(self._casts.casts.values())
+        if not (marks := bookmarks(casts, reading, self._outside.now())):
+            self.say(_NO_BOOKMARKS)
+            return
+        mark = turned(marks, None if self._scope.every else self._scope.project, step)
+        reading.history = False
+        reading.toggled -= mark.above
+        self._turn_to(mark.project)
+        self._scope.to_fit = False
+        self._repaint()
+        if mark.key is not None:
+            self._w.contents.call_after_refresh(self._move_to, mark.key)
 
     # Twice, on the same cast: the first x says what the second one does.
     def action_cancel(self) -> None:
@@ -796,9 +827,12 @@ class VeknaApp(App[None]):
         self._drafted = None
         self._w.contents.focus()
 
+    # A cast another one stands for has no line to put the cursor on.
     def _move_to(self, key: str) -> None:
+        if (node := self._view.drawn.nodes.get(key)) is None:
+            return
         self._view.drawn.cursor = key
-        self._w.contents.move_cursor(self._view.drawn.nodes[key])
+        self._w.contents.move_cursor(node)
         self.changed()
 
     # --- painting ---
@@ -865,9 +899,17 @@ class VeknaApp(App[None]):
         where = "all projects" if self._scope.every else named(self._scope.project)
         self._w.foot.scope.update(f"{counted(listed) or 'no casts'}  ({where})")
         reading = self._view.reading
+        marks = bookmarks(list(self._casts.casts.values()), reading, now)
+        # The bar takes a row off the tree, or gives one back, only once this
+        # paint is laid out.
+        grows = self._w.ask.marks.display - bool(marks)
+        shown = None if self._scope.every else self._scope.project
+        self._w.ask.marks.show(marks, shown)
         if self._scope.to_fit and listed and (rows := self._w.contents.size.height):
             self._scope.to_fit = False
-            reading.toggled = fitted(casts=listed, reading=reading, now=now, rows=rows)
+            reading.toggled = fitted(
+                casts=listed, reading=reading, now=now, rows=rows + grows
+            )
         old = sum(historic(view, reading, now) for view in listed)
         self._w.foot.hint.update(
             _hint(old, every=self._scope.every) if taken is None else _taken_hint(taken)
