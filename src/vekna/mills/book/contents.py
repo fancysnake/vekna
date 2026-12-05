@@ -215,7 +215,7 @@ def _cast(*, view: CastView, reading: Reading, streak: tuple[CastView, ...]) -> 
         key=cast_key(cast_id),
         kind="cast",
         name="",
-        counts=sum((_counts(stood) for stood in streak), Counts()),
+        counts=sum((cast_counts(stood) for stood in streak), Counts()),
         folded=not opened and not now and bool(view.rites),
         view=view,
         streak=streak,
@@ -223,7 +223,7 @@ def _cast(*, view: CastView, reading: Reading, streak: tuple[CastView, ...]) -> 
     )
 
 
-def _counts(view: CastView) -> Counts:
+def cast_counts(view: CastView) -> Counts:
     counted = live(view) or view.waiting or (view.failed and not view.seen)
     return Counts([word(view)] if counted else [])
 

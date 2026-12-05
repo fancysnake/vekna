@@ -242,3 +242,27 @@ scope shows. In the project you opened the window in, that is the directory you
 opened it in. In another project it is the main checkout of that repository,
 and never one of its worktrees. A new window starts on the project you open it
 in.
+
+## Move between the projects that run
+
+A bar on the top line holds one bookmark for each project with a cast that
+runs, is queued, asks, or failed and is not marked seen:
+
+```text
+tab  blog write_tests (1 running)  shop (2 running, 1 waiting)
+```
+
+A project with one such cast names the ritual of that cast. A project with
+several shows the project alone. Each bookmark counts its casts in the words a
+folded line uses. The bookmarks are in the order of the project names, and the
+one of the project the window is on is highlighted.
+
+`tab` turns the window to the next bookmark, and `shift+tab` to the one
+before. Both wrap round. The window then shows that project alone, as enter on
+its project line does. On a bookmark of one cast, the window also opens the
+lines above that cast and puts the cursor on it. Your other folds stay as you
+left them.
+
+A bookmark goes when its project has no such cast left. Mark a failed cast
+seen with `s` and it no longer holds one. With no bookmark the bar is hidden.
+A bar wider than the window is cut and ends in `…`.

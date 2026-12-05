@@ -250,6 +250,19 @@ class Entry:  # pylint: disable=too-many-instance-attributes
         )
 
 
+# One place in the bar along the top, for a project with a cast that is live,
+# asks, or failed and is not marked seen. With one such cast it is on that
+# cast: `ritual` names it and `key` is its line. With several it is on the
+# project. `above` are the lines that must be open for it to show.
+@dataclass(frozen=True)
+class Bookmark:
+    project: str
+    counts: Counts
+    above: frozenset[str]
+    ritual: str | None = None
+    key: str | None = None
+
+
 # How the contents are read: the lines the operator toggled away from how they
 # start — a cast starts closed to one line, every other line starts open — the
 # tree view or the history view, how long after it ended a cast moves from the

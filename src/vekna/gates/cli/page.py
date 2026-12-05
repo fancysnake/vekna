@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import assert_never
@@ -22,6 +23,7 @@ from vekna.mills.book.words import (
     word,
 )
 from vekna.pacts.casts import (
+    Bookmark,
     CastView,
     Counts,
     Entry,
@@ -29,6 +31,7 @@ from vekna.pacts.casts import (
     RiteStatus,
     RiteView,
     Word,
+    named,
 )
 from vekna.wire import SHORT_ID, CastHello, allowed_answers
 
@@ -100,6 +103,19 @@ def tally(counts: Counts) -> Text:
             style = f"bold {style}"
         text.append(f"{count} {said}", style)
     text.append(")", "dim")
+    return text
+
+
+# The bookmarks in one line after the key that turns to the next, each with
+# what a fold of it would say, and the one of the project the window shows
+# marked. `on` is that project, none while the window shows every project.
+def ribbons(marks: Sequence[Bookmark], on: str | None) -> Text:
+    text = Text("tab", "dim")
+    for mark in marks:
+        name = named(mark.project) + (f" {mark.ritual}" if mark.ritual else "")
+        text.append("  ")
+        text.append(name, "reverse" if mark.project == on else "")
+        text.append_text(tally(mark.counts))
     return text
 
 

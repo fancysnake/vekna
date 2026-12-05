@@ -1,7 +1,28 @@
+from collections.abc import Sequence
+
 from rich.text import Text
 from textual.geometry import Size
-from textual.widgets import Log
+from textual.widgets import Log, Static
 from typing_extensions import override
+
+from vekna.pacts.casts import Bookmark
+
+from .page import ribbons
+
+
+# The bar of bookmarks on the top line, hidden while there is none. One wider
+# than the window is cut, never scrolled.
+class Ribbons(Static):
+    DEFAULT_CSS = """
+    Ribbons {
+        display: none; height: 1; padding: 0 1;
+        text-wrap: nowrap; text-overflow: ellipsis;
+    }
+    """
+
+    def show(self, marks: Sequence[Bookmark], on: str | None) -> None:
+        self.display = bool(marks)
+        self.update(ribbons(marks, on))
 
 
 # The output of the line under the cursor. A line wider than the pane is drawn
