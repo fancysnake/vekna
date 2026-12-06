@@ -12,7 +12,9 @@ from textual.widgets import Input, Log, Static, Tree
 from textual.widgets.tree import TreeNode
 
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
+from vekna.mills.book.words import ended_at
 from vekna.mills.hub import Hub
+from vekna.pacts.casts import CastView, UnreadCast
 from vekna.wire import (
     CastCancelRequested,
     CastGoodbye,
@@ -58,6 +60,10 @@ def _hello(cast_id: str, ritual: str, *, root: str = "/proj") -> CastHello:
         started_at=_WHEN,
         wired=True,
     )
+
+
+async def _no_log(_: str) -> None:
+    await asyncio.sleep(0)
 
 
 def _asking_as(hub: Hub, cast_id: str) -> None:
@@ -134,7 +140,9 @@ def _vigil_app(vigils: _Vigils) -> VeknaApp:
         casts=Hub(),
         opened=Opened(project="/proj/.git", root="/proj", history_after=timedelta.max),
         daemon=vigils.to_daemon(send=lambda _: None, mark=unasked),
-        outside=Outside(branch_of=unasked, history_after=history_after),
+        outside=Outside(
+            branch_of=unasked, history_after=history_after, read_log=_no_log
+        ),
     )
 
 
@@ -176,7 +184,9 @@ def _app(
             quiet=quiet,
         ),
         daemon=_Vigils().to_daemon(send=sent.append, mark=mark),
-        outside=Outside(branch_of=branch_of, history_after=read, now=lambda: _NOW),
+        outside=Outside(
+            branch_of=branch_of, history_after=read, read_log=_no_log, now=lambda: _NOW
+        ),
     )
 
 
@@ -735,6 +745,39 @@ def _past() -> Hub:
     return hub
 
 
+# `whole` as a journal gives it back before its log is read.
+def _unread(whole: CastView) -> UnreadCast:
+    return UnreadCast(
+        hello=whole.hello,
+        status=whole.status,
+        ended=whole.ended,
+        last_finished=ended_at(whole),
+    )
+
+
+# A window on `hub` in which every ended cast is history, reading a cast's log
+# through `read_log`.
+def _past_app(hub: Hub, read_log: Callable[[str], Awaitable[None]]) -> VeknaApp:
+    async def unasked(_: object) -> None:
+        await asyncio.sleep(0)
+
+    async def history_after() -> tuple[timedelta, str]:
+        await asyncio.sleep(0)
+        return timedelta(0), ""
+
+    return VeknaApp(
+        casts=hub,
+        opened=Opened(project="/proj/.git", root="/proj", history_after=timedelta(0)),
+        daemon=_Vigils().to_daemon(send=lambda _: None, mark=unasked),
+        outside=Outside(
+            branch_of=unasked,
+            history_after=history_after,
+            read_log=read_log,
+            now=lambda: _NOW,
+        ),
+    )
+
+
 def _day(days: int) -> str:
     return f"{(_WHEN + timedelta(days=days, hours=1)).astimezone():%Y-%m-%d %a}"
 
@@ -1087,7 +1130,10 @@ def _fitting(hub: Hub | None = None) -> VeknaApp:
         ),
         daemon=_Vigils().to_daemon(send=lambda _: None, mark=mark),
         outside=Outside(
-            branch_of=branch_of, history_after=history_after, now=lambda: _NOW
+            branch_of=branch_of,
+            history_after=history_after,
+            read_log=_no_log,
+            now=lambda: _NOW,
         ),
     )
 
@@ -1367,6 +1413,54 @@ class TestHistory:
         assert head[0] == _day(2)
         assert head[1].startswith(f"✓ {_hour(2)}  nap  c2")
         assert folded[0] == f"▸ {_day(2)}"
+
+    @staticmethod
+    async def test_a_cast_held_without_its_rites_reads_its_log_under_the_cursor():
+        whole = _past().casts["c2"]
+        hub = Hub()
+        hub.recall(_unread(whole))
+        asked: list[str] = []
+
+        async def read_log(cast_id: str) -> None:
+            await asyncio.sleep(0)
+            asked.append(cast_id)
+            hub.recall(whole)
+
+        app = _past_app(hub, read_log)
+
+        async with app.run_test() as pilot:
+            await pilot.press("H")
+            await pilot.pause(_PAINTED)
+            await pilot.press("space")
+            await pilot.pause(_PAINTED)
+
+            opened = _contents(app)
+        assert asked == ["c2"]
+        assert opened == [_day(2), f"  ✓ {_hour(2)}  nap  c2", "    ✓ work  49h00m"]
+
+    @staticmethod
+    async def test_a_log_that_does_not_come_is_asked_for_once():
+        hub = Hub()
+        hub.recall(_unread(_past().casts["c2"]))
+        asked: list[str] = []
+
+        async def read_log(cast_id: str) -> None:
+            await asyncio.sleep(0)
+            asked.append(cast_id)
+
+        app = _past_app(hub, read_log)
+
+        async with app.run_test() as pilot:
+            await pilot.press("H")
+            await pilot.pause(_PAINTED)
+            await pilot.press("up")
+            await pilot.pause(_PAINTED)
+            await pilot.press("down")
+            await pilot.pause(_PAINTED)
+
+            lines = _contents(app)
+        assert asked == ["c2"]
+        assert lines == [_day(2), f"  ✓ {_hour(2)}  nap  c2"]
 
     @staticmethod
     async def test_a_cast_that_ended_within_the_setting_stays_in_the_tree_view():
@@ -2381,6 +2475,22 @@ class TestFollowing:
         assert first[1] > 0
         assert first[0] == first[1]
         assert then[0] == then[1]
+
+    @staticmethod
+    async def test_output_a_rite_no_longer_keeps_goes_off_the_top_of_the_pane():
+        kept = [f"line {line}" for line in range(50, 250)]
+        async with _long_output() as (hub, app, pilot, log):
+            for line in range(100, 250):
+                hub.apply(RiteDelta(cast_id="c1", rite_id="r1", delta=f"line {line}"))
+            app.changed()
+            await _eventually(pilot, lambda: list(log.lines) == kept and _at_end(log))
+
+            again = "line 250"
+            hub.apply(RiteDelta(cast_id="c1", rite_id="r1", delta=again))
+            app.changed()
+            await _eventually(
+                pilot, lambda: list(log.lines) == [*kept[1:], again] and _at_end(log)
+            )
 
     @staticmethod
     async def test_the_output_ends_on_the_newest_line_when_the_window_shrinks():

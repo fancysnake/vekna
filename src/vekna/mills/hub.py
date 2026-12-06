@@ -1,11 +1,12 @@
 from collections.abc import Callable, Iterable, Iterator
+from datetime import datetime
 from itertools import groupby
 from operator import itemgetter
 from typing import assert_never
 
 from typing_extensions import override
 
-from vekna.pacts.casts import CastBoard, CastView, Prompt, RiteView
+from vekna.pacts.casts import CastBoard, CastView, Prompt, RiteView, UnreadCast
 from vekna.pacts.routing import Action, Routed, Routes, Surface
 from vekna.wire import (
     SHORT_ID,
@@ -257,9 +258,12 @@ class Hub(CastBoard, Routes):
         return view.ended
 
     # A cast read back from a journal. One the hub already holds stands: what
-    # the daemon says of a cast is newer than what the journal kept.
+    # the daemon says of a cast is newer than what the journal kept. One held
+    # with its log unread gives way to the same cast with its log.
     def recall(self, view: CastView) -> None:
-        self._casts.setdefault(view.hello.cast_id, view)
+        held = self._casts.get(view.hello.cast_id)
+        if held is None or isinstance(held, UnreadCast):
+            self._casts[view.hello.cast_id] = view
 
     # Told to every surface and to the cast, so whoever was answering it stops.
     def claim(self, surface: Surface, claimed: DecideClaimed) -> None:
@@ -584,35 +588,84 @@ def replayed(
     return hub.casts.get(cast_id), cut
 
 
+# The goodbye a record says its cast ended with. None when it has no end: the
+# daemon holds that cast. It is marked seen: the journal keeps no seen mark and
+# the daemon marks only a cast it holds, so an old failure left unseen could
+# never be cleared.
+def _ending(record: RunRecord) -> CastGoodbye | None:
+    match record.status:
+        case "ok" | "error" | "disconnected":
+            return CastGoodbye(
+                cast_id=record.hello.cast_id,
+                status=record.status,
+                detail=record.detail,
+                result=record.result,
+                seen=True,
+            )
+    return None
+
+
+# An ended cast with its whole log, and whether that log is cut short: it
+# stopped reading early or before the goodbye, or the record says part was
+# never written. The record's ending stands over the log's, which a gap can
+# leave without one. None for a cast the record gives no end.
+def recalled_whole(
+    record: RunRecord, events: Iterable[WireMessage]
+) -> tuple[CastView, bool] | None:
+    if (ending := _ending(record)) is None:
+        return None
+    return _whole(record=record, ending=ending, events=events)
+
+
+def _whole(
+    *, record: RunRecord, ending: CastGoodbye, events: Iterable[WireMessage]
+) -> tuple[CastView, bool]:
+    view, cut = replayed(record.hello.cast_id, events)
+    view = view or CastView(hello=record.hello)
+    short = cut is not None or record.gapped or view.ended is None
+    _end(view, ending)
+    return view, short
+
+
+# What the last frames of a log, newest first, say of how its cast ended: when
+# the last rite to finish did, and whether the log is short of its goodbye.
+# None when they name no finished rite or will not read back that far.
+def _last_said(events: Iterable[WireMessage]) -> tuple[datetime, bool] | None:
+    newer: list[WireMessage] = []
+    try:
+        for event in events:
+            if isinstance(event, RiteFinished):
+                parted = any(isinstance(said, CastGoodbye) for said in newer)
+                return event.finished_at, not parted
+            newer.append(event)
+    except (OSError, ValueError):
+        return None
+    return None
+
+
 # Every cast the records hold as ended, and the ids of those whose log is cut
-# short: it stopped reading early or before the goodbye, or the record says part
-# was never written.
+# short. A cast is read back without its rites when the last frames of its log
+# say when it ended: a journal holds thousands of logs and a window shows a few
+# of them. A log whose last frames name no finished rite, or will not read, is
+# read whole.
 def recalled(
-    records: Iterable[RunRecord], events: Callable[[str], Iterable[WireMessage]]
+    *,
+    records: Iterable[RunRecord],
+    last_events: Callable[[str], Iterable[WireMessage]],
+    events: Callable[[str], Iterable[WireMessage]],
 ) -> tuple[list[CastView], list[str]]:
     views: list[CastView] = []
     cut_ids: list[str] = []
     for record in records:
-        # No end on the record: the daemon holds that cast. The record's ending
-        # stands over the log's, which a gap can leave without one. It is marked
-        # seen: the journal keeps no seen mark and the daemon marks only a cast
-        # it holds, so an old failure left unseen could never be cleared.
-        match record.status:
-            case "ok" | "error" | "disconnected":
-                ending = CastGoodbye(
-                    cast_id=record.hello.cast_id,
-                    status=record.status,
-                    detail=record.detail,
-                    result=record.result,
-                    seen=True,
-                )
-            case _:
-                continue
+        if (ending := _ending(record)) is None:
+            continue
         cast_id = record.hello.cast_id
-        view, cut = replayed(cast_id, events(cast_id))
-        view = view or CastView(hello=record.hello)
-        short = cut is not None or record.gapped or view.ended is None
-        _end(view, ending)
+        if (last := _last_said(last_events(cast_id))) is None:
+            view, short = _whole(record=record, ending=ending, events=events(cast_id))
+        else:
+            view = UnreadCast(hello=record.hello, last_finished=last[0])
+            _end(view, ending)
+            short = last[1] or record.gapped
         views.append(view)
         if short:
             cut_ids.append(cast_id)

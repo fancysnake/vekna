@@ -19,7 +19,7 @@ from typing_extensions import override
 
 from tests.conftest import end_spawned_casts, versioned
 from vekna.gates.cli.tui import VeknaApp
-from vekna.inits.cli import init_command, recall_past, tui_window, window
+from vekna.inits.cli import init_command, read_log, recall_past, tui_window, window
 from vekna.inits.daemon import CLI_MODULE, _look, serve_daemon, stop_daemon
 from vekna.lexicon._inits import _FOLLOWING, _LEFT, _drive
 from vekna.lexicon._links.follow import DAEMON_WENT
@@ -29,7 +29,7 @@ from vekna.links.spawner import Spawner, pid_alive
 from vekna.links.worktrees import GitTrees
 from vekna.mills.hub import Hub
 from vekna.mills.vigils import Vigils
-from vekna.pacts.casts import DamagedRun, run_cast_id
+from vekna.pacts.casts import DamagedRun, UnreadCast, run_cast_id
 from vekna.pacts.circle import Tending, VigilBook
 from vekna.pacts.screen import Screen
 from vekna.wire import (
@@ -319,6 +319,57 @@ class TestPastCasts:
         assert hub.casts["c1"].ended == CastGoodbye(
             cast_id="c1", status="error", detail="exit 2", seen=True
         )
+
+    @staticmethod
+    async def test_a_cast_is_recalled_without_its_rites_until_its_log_is_read(
+        tmp_path: Path,
+    ):
+        journal = Journal(tmp_path / "runs")
+        ended = _WHEN + timedelta(minutes=5)
+        journal.record(_hello("c1"))
+        journal.record(_started("c1"))
+        journal.record(
+            RiteFinished(cast_id="c1", rite_id="r1", status="ok", finished_at=ended)
+        )
+        journal.record(CastGoodbye(cast_id="c1", status="ok"))
+        hub = Hub()
+
+        cut = await recall_past(hub, journal)
+        recalled = hub.casts["c1"]
+        await read_log(hub, journal, "c1")
+
+        assert not cut
+        assert isinstance(recalled, UnreadCast)
+        assert recalled.last_finished == ended
+        assert not recalled.rites
+        assert not isinstance(hub.casts["c1"], UnreadCast)
+        assert list(hub.casts["c1"].rites) == ["r1"]
+        assert hub.casts["c1"].ended == CastGoodbye(
+            cast_id="c1", status="ok", seen=True
+        )
+
+    @staticmethod
+    @pytest.mark.parametrize("left", ["no record", "a record with no end"])
+    async def test_a_cast_the_journal_no_longer_ends_stays_as_it_was_recalled(
+        tmp_path: Path, left: str
+    ):
+        journal = Journal(tmp_path / "runs")
+        journal.record(_hello("c1"))
+        journal.record(_started("c1"))
+        journal.record(
+            RiteFinished(cast_id="c1", rite_id="r1", status="ok", finished_at=_WHEN)
+        )
+        journal.record(CastGoodbye(cast_id="c1", status="ok"))
+        hub = Hub()
+        await recall_past(hub, journal)
+        if left == "no record":
+            shutil.rmtree(tmp_path / "runs" / "c1")
+        else:
+            journal.record(_hello("c1"))
+
+        await read_log(hub, journal, "c1")
+
+        assert isinstance(hub.casts["c1"], UnreadCast)
 
     @staticmethod
     async def test_a_log_cut_short_is_named_and_what_landed_is_recalled(tmp_path: Path):

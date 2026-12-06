@@ -17,6 +17,7 @@ from vekna.wire import (
     encode_frame,
     events_log,
     read_events,
+    read_last_events,
     read_record,
     run_file,
 )
@@ -141,6 +142,9 @@ class Journal:
 
     def events(self, cast_id: str) -> Iterator[WireMessage]:
         return read_events(self._root, cast_id)
+
+    def last_events(self, cast_id: str) -> Iterator[WireMessage]:
+        return read_last_events(self._root, cast_id)
 
     # Newest first, by when the cast started rather than by when its directory
     # was written: a resumed cast and the one it resumed sit next to each other

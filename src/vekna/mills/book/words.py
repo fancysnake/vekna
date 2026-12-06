@@ -3,7 +3,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 
-from vekna.pacts.casts import CastView, Prompt, RiteView, Word
+from vekna.pacts.casts import CastView, Prompt, RiteView, UnreadCast, Word
 from vekna.wire import SHORT_ID, CastHello, CastStatus
 
 _RESUMED = "↳"
@@ -130,6 +130,8 @@ def clock(seconds: float) -> str:
 # say so. Derived rather than stamped on arrival, because a peer surface is
 # replayed a cast that ended before it attached and would stamp its own clock.
 def ended_at(view: CastView) -> datetime | None:
+    if isinstance(view, UnreadCast):
+        return view.last_finished
     stamps = [rite.finished_at for rite in view.rites.values() if rite.finished_at]
     return max(stamps) if stamps else None
 

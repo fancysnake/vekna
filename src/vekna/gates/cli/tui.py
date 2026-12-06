@@ -24,7 +24,15 @@ from vekna.mills.book.contents import (
     walked,
 )
 from vekna.mills.book.words import clock, counted, labelled, live, top_prompt
-from vekna.pacts.casts import Casts, CastView, Entry, Reading, checkout, named
+from vekna.pacts.casts import (
+    Casts,
+    CastView,
+    Entry,
+    Reading,
+    UnreadCast,
+    checkout,
+    named,
+)
 from vekna.wire import (
     CastCancelRequested,
     CastSeen,
@@ -36,7 +44,7 @@ from vekna.wire import (
 
 from .commands import cast_again, request_cast, send_answer
 from .page import LEAVES, head, holder, line_text, output, taken_head, taken_output
-from .pane import Output, Ribbons
+from .pane import Output, Ribbons, put
 from .screen import ordered, scoped
 
 _COALESCE_SECONDS = 0.1
@@ -134,11 +142,13 @@ def _wall_clock() -> datetime:
 
 # What the window reads that the daemon does not send it: the branch a tree is
 # on, its own config as it reads now, which is how long after it ended a cast
-# moves to the history view and what would not read, and the time.
+# moves to the history view and what would not read, the time, and the rites
+# of a cast the daemon's casts hold without them.
 @dataclass(frozen=True)
 class Outside:
     branch_of: Callable[[str], Awaitable[str | None]]
     history_after: Callable[[], Awaitable[tuple[timedelta, str]]]
+    read_log: Callable[[str], Awaitable[None]]
     now: Callable[[], datetime] = _wall_clock
 
 
@@ -259,11 +269,13 @@ class _Pause:
 
 
 # What the window last read outside the daemon: the branch each tree was on,
-# and what its config said that would not read.
+# what its config said that would not read, and the casts whose logs it asked
+# for.
 @dataclass
 class _Read:
     ignored: str = ""
     branches: dict[str, str | None] = field(default_factory=dict)
+    logs: set[str] = field(default_factory=set)
 
 
 # What the window is showing and what it has done: the folds of the contents,
@@ -897,7 +909,7 @@ class VeknaApp(App[None]):
         listed = self._listed()
         now = self._outside.now()
         where = "all projects" if self._scope.every else named(self._scope.project)
-        self._w.foot.scope.update(f"{counted(listed) or 'no casts'}  ({where})")
+        put(self._w.foot.scope, f"{counted(listed) or 'no casts'}  ({where})")
         reading = self._view.reading
         marks = bookmarks(list(self._casts.casts.values()), reading, now)
         # The bar takes a row off the tree, or gives one back, only once this
@@ -911,21 +923,41 @@ class VeknaApp(App[None]):
                 casts=listed, reading=reading, now=now, rows=rows + grows
             )
         old = sum(historic(view, reading, now) for view in listed)
-        self._w.foot.hint.update(
-            _hint(old, every=self._scope.every) if taken is None else _taken_hint(taken)
+        put(
+            self._w.foot.hint,
+            (
+                _hint(old, every=self._scope.every)
+                if taken is None
+                else _taken_hint(taken)
+            ),
         )
         self._paint_contents(listed, now)
         self._paint_ask(listed, self._focused())
         if taken is not None:
-            self._w.head.update(taken_head(taken))
+            put(self._w.head, taken_head(taken))
             self._w.log.show(
                 page=cast_key(taken.hello.cast_id),
                 said=taken_output(taken, self._view.claims.mine),
             )
             return
         entry = self._entry()
-        self._w.head.update(head(entry, branches=self._view.read.branches, now=now))
+        put(self._w.head, head(entry, branches=self._view.read.branches, now=now))
         self._w.log.show(page=None if entry is None else entry.key, said=output(entry))
+        if entry is not None and isinstance(entry.view, UnreadCast):
+            self._ask_log(entry.view.hello.cast_id)
+
+    # The rites and the output of a cast held without them, once the cursor is
+    # on it. Asked for once: a cast the journal dropped stays without them, and
+    # is not read again on every paint.
+    def _ask_log(self, cast_id: str) -> None:
+        if cast_id in self._view.read.logs:
+            return
+        self._view.read.logs.add(cast_id)
+        self.run_worker(self._read_log(cast_id))
+
+    async def _read_log(self, cast_id: str) -> None:
+        await self._outside.read_log(cast_id)
+        self.changed()
 
     # Rebuilt only when a line comes or goes, relabelled otherwise, so the
     # cursor stays on the line the operator put it on. When its line goes, the
@@ -941,7 +973,9 @@ class VeknaApp(App[None]):
         if shape == drawn.shape:
             drawn.entries = entries
             for key, node in drawn.nodes.items():
-                node.set_label(line_text(entries[key], now, history=history, here=here))
+                text = line_text(entries[key], now, history=history, here=here)
+                if node.label != text:
+                    node.set_label(text)
             return
         tree = self._w.contents
         tree.clear()
@@ -983,11 +1017,11 @@ class VeknaApp(App[None]):
             text = f"⏸ {many} on you · w goes to it"
         ask = self._w.ask
         ask.here.display = bool(text)
-        ask.here.update(text)
+        put(ask.here, text)
         too = ""
         if taken and len(others) == 1:
             too = f"? {labelled(others[0].hello)} asks too"
         elif taken and others:
             too = f"? {len(others)} other casts ask too"
         ask.elsewhere.display = bool(too)
-        ask.elsewhere.update(too)
+        put(ask.elsewhere, too)

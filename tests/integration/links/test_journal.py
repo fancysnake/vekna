@@ -8,7 +8,7 @@ import pytest
 
 from vekna.links.journal import Journal
 from vekna.pacts.casts import DamagedRun, run_cast_id
-from vekna.wire import CastGoodbye, CastHello, CastQueued, RiteDelta
+from vekna.wire import CastGoodbye, CastHello, CastQueued, RiteDelta, events_log
 
 _WHEN = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -303,6 +303,45 @@ class TestReading:
 
         assert journal.read("nope") is None
         assert not list(journal.events("nope"))
+        assert not list(journal.last_events("nope"))
+
+    @staticmethod
+    def test_the_last_events_come_newest_first(tmp_path: Path):
+        journal = Journal(tmp_path)
+        delta = RiteDelta(cast_id="c1", rite_id="r1", delta="one")
+        goodbye = CastGoodbye(cast_id="c1", status="ok")
+        for message in (_hello(), delta, goodbye):
+            journal.record(message)
+        with events_log(tmp_path, "c1").open("ab") as log:
+            log.write(b"\n")
+
+        assert list(journal.last_events("c1")) == [goodbye, delta, _hello()]
+
+    @staticmethod
+    def test_the_last_events_of_a_long_log_are_its_end_only(tmp_path: Path):
+        journal = Journal(tmp_path)
+        journal.record(_hello())
+        deltas = [
+            RiteDelta(cast_id="c1", rite_id="r1", delta=f"{count:04} " + "x" * 1000)
+            for count in range(100)
+        ]
+        for delta in deltas:
+            journal.record(delta)
+
+        last = list(journal.last_events("c1"))
+
+        assert 0 < len(last) < len(deltas)
+        assert last == deltas[: -len(last) - 1 : -1]
+
+    @staticmethod
+    def test_a_last_frame_that_is_no_message_is_raised_about(tmp_path: Path):
+        journal = Journal(tmp_path)
+        journal.record(_hello())
+        with events_log(tmp_path, "c1").open("ab") as log:
+            log.write(b'{"kind": "nonsense"}\n')
+
+        with pytest.raises(ValueError, match="in the last frames"):
+            list(journal.last_events("c1"))
 
     @staticmethod
     def test_a_goodbye_without_its_hello_creates_no_run_record(tmp_path: Path):

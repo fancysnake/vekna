@@ -6,7 +6,8 @@ from typing import cast as as_type
 import pytest
 from pydantic import BaseModel
 
-from vekna.mills.hub import Hub, recalled, replayed
+from vekna.mills.hub import Hub, recalled, recalled_whole, replayed
+from vekna.pacts.casts import CastView, UnreadCast
 from vekna.pacts.routing import Routed, Surface
 from vekna.wire import (
     AltarRequested,
@@ -1330,15 +1331,94 @@ class TestVigils:
         assert Hub().vigils(VigilsRequested(pause=True)) == VigilsState(paused=False)
 
 
+def _finished(at: datetime = _WHEN) -> RiteFinished:
+    return RiteFinished(cast_id="c1", rite_id="r1", status="ok", finished_at=at)
+
+
+def _unread(_: str) -> Iterator[WireMessage]:
+    message = "the whole log was read"
+    raise AssertionError(message)
+
+
+# The casts of `records` over one log: its last frames are the log backwards.
+def _recalled(
+    records: list[RunRecord], events: list[WireMessage]
+) -> tuple[list[CastView], list[str]]:
+    logs = {"c1": events}
+    return recalled(
+        records=records,
+        last_events=lambda cast_id: reversed(logs[cast_id]),
+        events=logs.__getitem__,
+    )
+
+
 class TestRecalled:
     @staticmethod
-    def test_a_failed_cast_reads_back_ended_seen_with_its_rites():
+    def test_a_cast_whose_last_frames_say_when_it_ended_is_held_without_its_rites():
+        record = RunRecord(hello=_hello(), status="error", detail="exit 2")
+        ended = _WHEN + timedelta(minutes=5)
+        last = [
+            CastGoodbye(cast_id="c1", status="error"),
+            _finished(ended),
+            _finished(),
+        ]
+
+        [view], cut = recalled(
+            records=[record], last_events=lambda _: last, events=_unread
+        )
+
+        assert not cut
+        assert view == UnreadCast(
+            hello=_hello(),
+            status="error",
+            ended=CastGoodbye(cast_id="c1", status="error", detail="exit 2", seen=True),
+            last_finished=ended,
+        )
+
+    @staticmethod
+    def test_last_frames_short_of_the_goodbye_are_cut():
+        record = RunRecord(hello=_hello(), status="ok")
+
+        [view], cut = recalled(
+            records=[record], last_events=lambda _: [_finished()], events=_unread
+        )
+
+        assert cut == ["c1"]
+        assert isinstance(view, UnreadCast)
+
+    @staticmethod
+    def test_an_unread_log_the_record_says_has_a_gap_is_cut():
+        record = RunRecord(hello=_hello(), status="ok", gapped=True)
+        last = [CastGoodbye(cast_id="c1", status="ok"), _finished()]
+
+        _, cut = recalled(records=[record], last_events=lambda _: last, events=_unread)
+
+        assert cut == ["c1"]
+
+    @staticmethod
+    def test_last_frames_that_will_not_read_have_the_whole_log_read():
+        record = RunRecord(hello=_hello(), status="ok")
+        events = [_hello(), _started(), CastGoodbye(cast_id="c1", status="ok")]
+
+        [view], cut = recalled(
+            records=[record],
+            last_events=lambda _: _cut(CastGoodbye(cast_id="c1", status="ok")),
+            events=lambda _: events,
+        )
+
+        assert not cut
+        assert not isinstance(view, UnreadCast)
+        assert list(view.rites) == ["r1"]
+
+    @staticmethod
+    def test_a_failed_cast_with_no_finished_rite_reads_back_with_its_rites():
         record = RunRecord(hello=_hello(), status="error", detail="exit 2")
         events = [_hello(), _started(), CastGoodbye(cast_id="c1", status="error")]
 
-        [view], cut = recalled([record], {"c1": events}.__getitem__)
+        [view], cut = _recalled([record], events)
 
         assert not cut
+        assert not isinstance(view, UnreadCast)
         assert list(view.rites) == ["r1"]
         assert view.ended == CastGoodbye(
             cast_id="c1", status="error", detail="exit 2", seen=True
@@ -1349,7 +1429,11 @@ class TestRecalled:
     def test_a_log_cut_before_its_goodbye_ends_as_its_record_says():
         record = RunRecord(hello=_hello(), status="ok", result={"merged": 3})
 
-        [view], cut = recalled([record], lambda _: _cut(_hello(), _started()))
+        [view], cut = recalled(
+            records=[record],
+            last_events=lambda _: _cut(),
+            events=lambda _: _cut(_hello(), _started()),
+        )
 
         assert cut == ["c1"]
         assert list(view.rites) == ["r1"]
@@ -1361,16 +1445,15 @@ class TestRecalled:
     def test_a_log_that_stops_before_its_goodbye_without_an_error_is_cut():
         record = RunRecord(hello=_hello(), status="ok")
 
-        _, cut = recalled([record], lambda _: [_hello(), _started()])
+        _, cut = _recalled([record], [_hello(), _started()])
 
         assert cut == ["c1"]
 
     @staticmethod
     def test_a_log_the_record_says_has_a_gap_is_cut():
         record = RunRecord(hello=_hello(), status="ok", gapped=True)
-        events = [_hello(), CastGoodbye(cast_id="c1", status="ok")]
 
-        _, cut = recalled([record], lambda _: events)
+        _, cut = _recalled([record], [_hello(), CastGoodbye(cast_id="c1", status="ok")])
 
         assert cut == ["c1"]
 
@@ -1378,7 +1461,7 @@ class TestRecalled:
     def test_a_record_with_no_log_is_still_a_cast():
         record = RunRecord(hello=_hello(), status="disconnected")
 
-        [view], _ = recalled([record], lambda _: [])
+        [view], _ = _recalled([record], [])
 
         assert view.hello == _hello()
         assert view.status == "disconnected"
@@ -1388,25 +1471,59 @@ class TestRecalled:
     def test_a_cast_with_no_end_on_its_record_is_the_daemons(status: CastStatus):
         record = RunRecord(hello=_hello(), status=status)
 
-        assert recalled([record], lambda _: [_hello()]) == ([], [])
+        assert _recalled([record], [_hello()]) == ([], [])
 
     @staticmethod
     def test_a_cast_listed_after_a_running_one_is_still_recalled():
         running = RunRecord(hello=_hello(), status="running")
         ended = RunRecord(hello=_hello(), status="ok")
 
-        [view], _ = recalled([running, ended], lambda _: [_hello()])
+        [view], _ = _recalled([running, ended], [_hello()])
 
         assert view.status == "ok"
+
+
+class TestRecalledWhole:
+    @staticmethod
+    def test_an_ended_cast_reads_back_with_its_rites_as_its_record_ended_it():
+        record = RunRecord(hello=_hello(), status="ok")
+        events = [
+            _hello(),
+            _started(),
+            _finished(),
+            CastGoodbye(cast_id="c1", status="ok"),
+        ]
+
+        found = recalled_whole(record, events)
+
+        assert found is not None
+        view, short = found
+        assert not short
+        assert not isinstance(view, UnreadCast)
+        assert list(view.rites) == ["r1"]
+        assert view.ended == CastGoodbye(cast_id="c1", status="ok", seen=True)
+
+    @staticmethod
+    def test_a_log_cut_short_says_so():
+        record = RunRecord(hello=_hello(), status="ok")
+
+        found = recalled_whole(record, _cut(_hello(), _started()))
+
+        assert found is not None
+        assert found[1]
+
+    @staticmethod
+    def test_a_cast_with_no_end_on_its_record_is_the_daemons():
+        record = RunRecord(hello=_hello(), status="running")
+
+        assert recalled_whole(record, [_hello()]) is None
 
 
 class TestRecall:
     @staticmethod
     def test_a_recalled_cast_is_held():
         hub = Hub()
-        [view], _ = recalled(
-            [RunRecord(hello=_hello(), status="ok")], lambda _: [_hello()]
-        )
+        [view], _ = _recalled([RunRecord(hello=_hello(), status="ok")], [_hello()])
 
         hub.recall(view)
 
@@ -1417,11 +1534,29 @@ class TestRecall:
         hub = Hub()
         hub.apply(_hello())
         hub.apply(_started())
-        [view], _ = recalled(
-            [RunRecord(hello=_hello(), status="ok")], lambda _: [_hello()]
-        )
+        [view], _ = _recalled([RunRecord(hello=_hello(), status="ok")], [_hello()])
 
         hub.recall(view)
 
         assert hub.casts["c1"].ended is None
+        assert list(hub.casts["c1"].rites) == ["r1"]
+
+    @staticmethod
+    def test_a_cast_held_without_its_rites_gives_way_to_the_same_cast_with_them():
+        hub = Hub()
+        record = RunRecord(hello=_hello(), status="ok")
+        events = [
+            _hello(),
+            _started(),
+            _finished(),
+            CastGoodbye(cast_id="c1", status="ok"),
+        ]
+        [unread], _ = _recalled([record], events)
+        hub.recall(unread)
+        found = recalled_whole(record, events)
+        assert found is not None
+
+        hub.recall(found[0])
+
+        assert hub.casts == {"c1": found[0]}
         assert list(hub.casts["c1"].rites) == ["r1"]

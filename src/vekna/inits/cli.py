@@ -35,7 +35,7 @@ from vekna.links.terminal import Terminal
 from vekna.links.vigil_config import vigil_problems
 from vekna.links.window_config import history_after, window_problems
 from vekna.links.worktrees import branch_of
-from vekna.mills.hub import Hub, recalled, replayed
+from vekna.mills.hub import Hub, recalled, recalled_whole, replayed
 from vekna.pacts.screen import Screen
 from vekna.wire import (
     SHORT_ID,
@@ -415,15 +415,31 @@ async def window(*, debug: bool = False, screen: Screen | None = None) -> int:
     return 0
 
 
-# Gives the hub every ended cast the journal still holds. Returns the ids of
-# those whose logs are cut short. Read off the loop: a full journal is hundreds
-# of logs.
+# Gives the hub every ended cast the journal still holds, most of them without
+# their rites: `read_log` gives a cast those. Returns the ids of those whose
+# logs are cut short. Read off the loop: a full journal is thousands of logs.
 async def recall_past(hub: Hub, journal: Journal) -> list[str]:
-    found = await asyncio.to_thread(lambda: recalled(journal.records(), journal.events))
+    found = await asyncio.to_thread(
+        lambda: recalled(
+            records=journal.records(),
+            last_events=journal.last_events,
+            events=journal.events,
+        )
+    )
     views, cut = found
     for view in views:
         hub.recall(view)
     return cut
+
+
+# Gives the hub the rites of a cast it holds without them. A cast the journal
+# has since dropped stays as it is held.
+async def read_log(hub: Hub, journal: Journal, cast_id: str) -> None:
+    if (record := await asyncio.to_thread(journal.read, cast_id)) is None:
+        return
+    events = journal.events(cast_id)
+    if (found := await asyncio.to_thread(recalled_whole, record, events)) is not None:
+        hub.recall(found[0])
 
 
 def _cut_note(cut: list[str]) -> str:
@@ -437,6 +453,7 @@ def _cut_note(cut: list[str]) -> str:
 # are the line view's; only the painting differs.
 async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
     hub = Hub()
+    journal = Journal(default_runs_root())
     line = await _opened(opening=SurfaceHello(), debug=debug)
     after, ignored = history_after(Path.cwd())
     app = VeknaApp(
@@ -458,6 +475,7 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
         outside=Outside(
             branch_of=branch_of,
             history_after=partial(asyncio.to_thread, history_after, Path.cwd()),
+            read_log=partial(read_log, hub, journal),
         ),
     )
 
@@ -472,7 +490,7 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
 
     async def recall() -> None:
         try:
-            cut = await recall_past(hub, Journal(default_runs_root()))
+            cut = await recall_past(hub, journal)
         except OSError as error:
             app.call_later(app.say, f"{_PAST_UNREAD}: {error}")
             return

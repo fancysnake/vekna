@@ -244,6 +244,9 @@ def _window() -> VeknaApp:
         await asyncio.sleep(0)
         return timedelta(days=1), ""
 
+    async def read_log(_: str) -> None:
+        await asyncio.sleep(0)
+
     return VeknaApp(
         casts=hub,
         opened=Opened(
@@ -259,7 +262,9 @@ def _window() -> VeknaApp:
             vigils_paused=vigils_paused,
             set_vigils_paused=set_vigils_paused,
         ),
-        outside=Outside(branch_of=branch_of, history_after=history_after),
+        outside=Outside(
+            branch_of=branch_of, history_after=history_after, read_log=read_log
+        ),
     )
 
 

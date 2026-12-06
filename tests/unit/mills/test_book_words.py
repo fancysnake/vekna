@@ -22,7 +22,7 @@ from vekna.mills.book.words import (
     top_prompt,
     word,
 )
-from vekna.pacts.casts import Word
+from vekna.pacts.casts import UnreadCast, Word
 from vekna.wire import AwaitRequested, CastStatus
 
 _BEGAN = datetime(2026, 1, 1, tzinfo=UTC)
@@ -240,6 +240,12 @@ class TestEnded:
         view = cast_view(status="ok")
 
         assert (ended_at(view), ended(view)) == (None, view.hello.started_at)
+
+    @staticmethod
+    def test_a_cast_held_without_its_rites_ended_when_it_says_its_last_one_finished():
+        view = UnreadCast(hello=cast_view().hello, status="ok", last_finished=NOW)
+
+        assert (ended_at(view), ended(view)) == (NOW, NOW)
 
 
 class TestElapsed:

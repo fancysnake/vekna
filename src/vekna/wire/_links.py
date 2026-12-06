@@ -28,6 +28,7 @@ from ._specs import VERSION, compatible, major
 
 _EVENTS = "events.jsonl"
 _RUN = "run.json"
+_TAIL_BYTES = 1 << 16
 _RUNS_ENV = "VEKNA_RUNS"
 _SOCKET_ENV = "VEKNA_SOCKET"
 _RUNTIME_ENV = "XDG_RUNTIME_DIR"
@@ -296,3 +297,28 @@ def read_events(root: Path, cast_id: str) -> Iterator[WireMessage]:
                 msg = f"line {line}: {explained(error)}"
                 raise ValueError(msg) from error
             yield message
+
+
+# The frames a log ends in, newest first: how a cast ended is there, and a
+# reader that stops at the frame it came for pays for no other, however long
+# the cast ran. A frame the tail begins inside is passed over, so a log whose
+# last frame is longer than the tail reads as no frame at all.
+def read_last_events(root: Path, cast_id: str) -> Iterator[WireMessage]:
+    path = events_log(root, cast_id)
+    if not path.is_file():
+        return
+    with path.open("rb") as events:
+        size = events.seek(0, os.SEEK_END)
+        events.seek(max(0, size - _TAIL_BYTES))
+        if size > _TAIL_BYTES:
+            events.readline()
+        frames = events.read().splitlines()
+    for frame in reversed(frames):
+        if not frame.strip():
+            continue
+        try:
+            message = decode_frame(frame)
+        except ValidationError as error:
+            msg = f"in the last frames: {explained(error)}"
+            raise ValueError(msg) from error
+        yield message

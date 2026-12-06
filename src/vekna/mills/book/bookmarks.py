@@ -8,6 +8,7 @@ from .contents import (
     cast_key,
     finished_key,
     historic,
+    is_counted,
     project_key,
     ritual_key,
 )
@@ -25,7 +26,7 @@ def bookmarks(
 ) -> list[Bookmark]:
     held: dict[str, list[CastView]] = {}
     for view in casts:
-        if cast_counts(view) and not historic(view, reading, now):
+        if is_counted(view) and not historic(view, reading, now):
             held.setdefault(view.hello.project, []).append(view)
     return [_bookmark(views) for _, views in sorted(held.items(), key=_by_name)]
 

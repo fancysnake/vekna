@@ -166,6 +166,13 @@ def named(project: str) -> str:
     return PurePath(checkout(project)).name
 
 
+# A cast read back from a journal before its log is: it holds no rite, and
+# `last_finished` is when the last of them finished, which is when it ended.
+@dataclass
+class UnreadCast(CastView):
+    last_finished: datetime | None = None
+
+
 # What a surface reads the daemon for. Ordered, because the number an operator
 # types is a position in what they are looking at.
 class Casts(Protocol):

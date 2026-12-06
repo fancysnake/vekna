@@ -223,9 +223,12 @@ def _cast(*, view: CastView, reading: Reading, streak: tuple[CastView, ...]) -> 
     )
 
 
+def is_counted(view: CastView) -> bool:
+    return bool(live(view) or view.waiting or (view.failed and not view.seen))
+
+
 def cast_counts(view: CastView) -> Counts:
-    counted = live(view) or view.waiting or (view.failed and not view.seen)
-    return Counts([word(view)] if counted else [])
+    return Counts([word(view)] if is_counted(view) else [])
 
 
 # The rite that says what the cast is doing: the one that asks, else the
