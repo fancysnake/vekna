@@ -84,15 +84,41 @@ class TestBookmarks:
     @staticmethod
     def test_bookmarks_are_ordered_by_the_name_of_the_project():
         casts = [
-            cast_view("c1", project="/work/zeta/.git"),
-            cast_view("c2", project="/home/alpha/.git"),
+            cast_view("c1", project="/home/zeta/.git"),
+            cast_view("c2", project="/work/alpha/.git"),
         ]
 
         marks = bookmarks(casts, _READING, NOW)
 
         assert [mark.project for mark in marks] == [
-            "/home/alpha/.git",
-            "/work/zeta/.git",
+            "/work/alpha/.git",
+            "/home/zeta/.git",
+        ]
+
+    @staticmethod
+    def test_projects_of_one_name_are_ordered_by_their_path():
+        casts = [
+            cast_view("c1", project="/work/proj/.git"),
+            cast_view("c2", project="/home/proj/.git"),
+        ]
+
+        marks = bookmarks(casts, _READING, NOW)
+
+        assert [mark.project for mark in marks] == [
+            "/home/proj/.git",
+            "/work/proj/.git",
+        ]
+
+    @staticmethod
+    def test_a_project_with_two_casts_is_marked_as_a_whole():
+        marks = bookmarks([cast_view("c1"), cast_view("c2")], _READING, NOW)
+
+        assert marks == [
+            Bookmark(
+                project="/proj/.git",
+                counts=Counts(["running", "running"]),
+                above=frozenset({_PROJECT}),
+            )
         ]
 
 
@@ -115,8 +141,16 @@ class TestTurned:
 
     @staticmethod
     def test_from_a_project_with_no_bookmark_it_starts_at_the_near_end():
-        marks = [_mark("a"), _mark("b")]
+        marks = [_mark("a"), _mark("b"), _mark("c")]
 
         found = (turned(marks, None, 1).project, turned(marks, "z", -1).project)
 
-        assert found == ("a", "b")
+        assert found == ("a", "c")
+
+    @staticmethod
+    def test_a_step_of_zero_from_a_project_with_no_bookmark_goes_to_the_last():
+        marks = [_mark("a"), _mark("b"), _mark("c")]
+
+        found = turned(marks, None, 0).project
+
+        assert found == "c"

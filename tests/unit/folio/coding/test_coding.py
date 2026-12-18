@@ -16,6 +16,7 @@ from vekna.folio.coding import (
     coding,
     register,
 )
+from vekna.folio.coding._mills import approval
 from vekna.lexicon import (
     CODING_FOCUS,
     CodingFocusProtocol,
@@ -23,6 +24,7 @@ from vekna.lexicon import (
     FocusMissingError,
     FocusReply,
     MediumBoundaryError,
+    RitualError,
     step,
 )
 from vekna.lexicon._links.standalone import StandaloneRenderer, Tail
@@ -587,3 +589,24 @@ class TestResumedRites:
         )
 
         assert result == CodingResult(text="what it said last time")
+
+
+class TestResumedApproval:
+    @staticmethod
+    def test_a_recorded_answer_is_not_asked_again():
+        heard = []
+
+        async def asks() -> None:
+            heard.append(await approval("three steps"))
+
+        _cast(_ritual_awaiting(asks), ledger=journalled("approve", name="approval"))
+
+        assert heard == ["approve"]
+
+    @staticmethod
+    def test_a_journal_holding_something_else_says_so():
+        with pytest.raises(RitualError, match="journaled answer 3 is not text"):
+            _cast(
+                _ritual_awaiting(lambda: approval("three steps")),
+                ledger=journalled(3, name="approval"),
+            )

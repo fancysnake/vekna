@@ -1,6 +1,7 @@
 from ._inits import register
-from ._mills import coding
+from ._mills import approved, coding
 from ._pacts import (
+    ApprovalRejectedError,
     CodingOpts,
     CodingOptsError,
     CodingOutputError,
@@ -10,12 +11,14 @@ from ._pacts import (
 )
 
 __all__ = [
+    "ApprovalRejectedError",
     "CodingOpts",
     "CodingOptsError",
     "CodingOutputError",
     "CodingResult",
     "CodingSessionError",
     "Session",
+    "approved",
     "coding",
     "register",
 ]

@@ -208,6 +208,37 @@ A key is refused if it names nothing (`""`, `"  "`), and `session` takes only
 the two words, so a thread name left in an older spelling raises
 `CodingSessionError` rather than quietly opening a thread of its own.
 
+### Approval
+
+`approved` puts the operator between the agent and the rest of the step:
+
+```python
+from vekna.folio.coding import ApprovalRejectedError, approved
+
+plan = await approved(f"Plan issue #{number}. Write no code.", key="plan")
+await coding("Build the plan.", session=Session.CONTINUE, key="plan")
+```
+
+The agent answers the prompt, and the operator is asked about that answer on
+whichever surface is attached, Discord included. The question offers `approve`
+and `reject`:
+
+| the operator says | what happens |
+| --- | --- |
+| `approve` | `approved` returns that answer, a `CodingResult` |
+| `reject` | `approved` raises `ApprovalRejectedError` |
+| anything else | the words go to the agent on the same thread, and its next answer is asked about |
+
+Only the operator ends the discussion: the agent is never asked whether a
+reply approves. Route a rejection like any other failure, with a step that
+takes `Failure[P]`.
+
+`key` is required, and a later `coding` call on that key carries on with what
+was approved. `opts` and `session` mean what they mean to `coding`. Each round
+is one `coding` rite and one `approval` rite, so a resumed cast replays the
+rounds it had and asks nothing twice. A cast run with `--unattended` raises
+`UnattendedPromptError` at the first question.
+
 ## When the agent cannot be reached
 
 The `coding` medium runs through the Claude Code CLI, which installs separately
