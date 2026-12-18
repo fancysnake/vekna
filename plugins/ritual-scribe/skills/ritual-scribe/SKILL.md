@@ -271,6 +271,26 @@ await coding(prompt, session=Session.CONTINUE, key="repair")
   await coding(prompt, session=Session.CONTINUE, key=f"repair-{pull.number}")
   ```
 
+**An approval gate.** `approved` runs the agent, shows the operator its
+answer, and returns that answer only when the operator says `approve`:
+
+```python
+from vekna.folio.coding import ApprovalRejectedError, approved
+
+plan = await approved(f"Plan issue #{number}. Write no code.", key="plan")
+```
+
+- Any other reply goes back to the agent on thread `key`, and the next answer
+  is asked about. Do not write that loop by hand.
+- `reject` raises `ApprovalRejectedError`: route it with `Failure[P]`.
+- `key` is required. `coding(..., session=Session.CONTINUE, key=<same>)`
+  afterwards builds what was approved.
+- The answer is the question's text, so tell the agent to answer with the whole
+  proposal, not a pointer to a file it wrote.
+- `--unattended` raises `UnattendedPromptError` at the question.
+- In a trial, script both: `trial.coding.replies(...)` once per round, and
+  `trial.decide.answers(answer="approve")`.
+
 ### `decide` — ask the operator
 
 ```python

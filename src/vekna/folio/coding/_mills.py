@@ -13,6 +13,7 @@ from vekna.lexicon import (
     GateFn,
     Question,
     RiteContext,
+    RitualError,
     StringOutput,
     current_rite,
     emit_delta,
@@ -22,6 +23,7 @@ from vekna.lexicon import (
 )
 
 from ._pacts import (
+    ApprovalRejectedError,
     CodingOpts,
     CodingOutputError,
     CodingRecord,
@@ -31,6 +33,9 @@ from ._pacts import (
 )
 
 _OutputT = TypeVar("_OutputT")
+
+APPROVE = "approve"
+REJECT = "reject"
 
 MEDIUM = "coding"
 INSTALL_HINT = "the Claude Focus needs claude-agent-sdk: pip install claude-agent-sdk"
@@ -254,6 +259,45 @@ async def coding(
             cost_usd=reply.cost_usd,
         )
     return _validate_output(output=output, text=reply.text)
+
+
+# The operator's word on one proposal, journaled so a resumed cast does not ask
+# again. Folios may not import each other, so this asks the channel itself and
+# not through `decide`.
+@medium
+async def approval(proposal: str) -> str:
+    if (prior := replayed()) is None:
+        answer = await current_rite().channel.decide(
+            Question(prompt=proposal, options=(APPROVE, REJECT), free=True)
+        )
+    elif isinstance(prior, str):
+        answer = prior
+    else:
+        msg = f"the journaled answer {prior!r} is not text"
+        raise RitualError(msg)
+    record_result(answer)
+    return answer
+
+
+# `approve` and `reject` are options of the question, so the agent never reads
+# a reply to judge whether it approved; any other reply goes back to it as
+# feedback. Each round is a `coding` rite and an `approval` rite. Every round
+# after the first resumes by `key`, so it is required.
+async def approved(
+    prompt: str,
+    *,
+    key: str,
+    opts: CodingOpts | None = None,
+    session: Session = Session.NEW,
+) -> CodingResult:
+    proposal = await coding(prompt, opts=opts, session=session, key=key)
+    said = await approval(proposal.text)
+    if said == APPROVE:
+        return proposal
+    if said == REJECT:
+        msg = f"the operator rejected what thread {key!r} proposed"
+        raise ApprovalRejectedError(msg)
+    return await approved(said, key=key, opts=opts, session=Session.CONTINUE)
 
 
 # `vekna cast --prompt` reaches the medium through this, so the lexicon needs
