@@ -13,7 +13,7 @@
   <!-- ============ HEADER ============ -->
   <text x="40" y="62" class="h1">Anatomy of a ritual</text>
   <text x="40" y="94" class="lede">A named program made of steps. You write the loop, the branches and the stopping condition;</text>
-  <text x="40" y="116" class="lede">the agent gets one bounded piece of work at a time. Determinism lives at the step boundaries.</text>
+  <text x="40" y="116" class="lede">the agent gets one task at a time, of any size. Determinism lives at the step boundaries.</text>
 
   <!-- ============ FROM THE COMMAND LINE ============ -->
   <text x="40" y="172" class="sec">FROM THE COMMAND LINE TO THE FIRST STEP</text>

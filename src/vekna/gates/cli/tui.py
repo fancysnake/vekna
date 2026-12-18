@@ -569,7 +569,7 @@ class VeknaApp(App[None]):
     # The window on the next bookmark's project, or the one before, with every
     # line above its cast open and the cursor on that cast. The folds stay as
     # the operator left them, so the tree is not fitted again.
-    def _to_bookmark(self, step: int) -> None:
+    def _to_bookmark(self, step: Literal[1, -1]) -> None:
         reading = self._view.reading
         casts = list(self._casts.casts.values())
         if not (marks := bookmarks(casts, reading, self._outside.now())):
