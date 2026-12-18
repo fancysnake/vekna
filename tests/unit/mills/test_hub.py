@@ -1254,7 +1254,7 @@ class TestReplayed:
 
 
 def _ended_casts(
-    hub: Hub, *cast_ids: str, status: Literal["ok", "error"] = "ok"
+    hub: Hub, *cast_ids: str, status: Literal["ok", "error", "disconnected"] = "ok"
 ) -> None:
     for cast_id in cast_ids:
         hub.apply(_hello(cast_id))
@@ -1288,6 +1288,16 @@ class TestForgetting:
 
         assert held == ["failed", "c2"]
         assert list(hub.casts) == ["c3"]
+
+    @staticmethod
+    def test_a_disconnected_cast_marked_seen_is_forgotten():
+        hub = Hub(kept=1)
+        _ended_casts(hub, "lost", status="disconnected")
+        hub.mark(CastSeen(cast_id="lost"))
+
+        _ended_casts(hub, "c1")
+
+        assert list(hub.casts) == ["c1"]
 
     @staticmethod
     def test_a_cast_that_left_a_tree_blocked_stays():
