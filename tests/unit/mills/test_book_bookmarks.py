@@ -51,6 +51,18 @@ class TestBookmarks:
         ]
 
     @staticmethod
+    def test_two_casts_are_enough_to_mark_the_project_as_a_whole():
+        marks = bookmarks([cast_view("c1"), cast_view("c2")], _READING, NOW)
+
+        assert marks == [
+            Bookmark(
+                project="/proj/.git",
+                counts=Counts(["running", "running"]),
+                above=frozenset({_PROJECT}),
+            )
+        ]
+
+    @staticmethod
     def test_a_cast_that_ended_well_or_failed_and_was_seen_holds_no_bookmark():
         casts = [cast_view("c1", status="ok"), _failed("c2", seen=True)]
 
@@ -84,16 +96,27 @@ class TestBookmarks:
     @staticmethod
     def test_bookmarks_are_ordered_by_the_name_of_the_project():
         casts = [
-            cast_view("c1", project="/work/zeta/.git"),
-            cast_view("c2", project="/home/alpha/.git"),
+            cast_view("c1", project="/home/zeta/.git"),
+            cast_view("c2", project="/work/alpha/.git"),
         ]
 
         marks = bookmarks(casts, _READING, NOW)
 
         assert [mark.project for mark in marks] == [
-            "/home/alpha/.git",
-            "/work/zeta/.git",
+            "/work/alpha/.git",
+            "/home/zeta/.git",
         ]
+
+    @staticmethod
+    def test_projects_of_one_name_are_ordered_by_their_path():
+        casts = [
+            cast_view("c1", project="/work/app/.git"),
+            cast_view("c2", project="/home/app/.git"),
+        ]
+
+        marks = bookmarks(casts, _READING, NOW)
+
+        assert [mark.project for mark in marks] == ["/home/app/.git", "/work/app/.git"]
 
 
 class TestTurned:
@@ -115,8 +138,8 @@ class TestTurned:
 
     @staticmethod
     def test_from_a_project_with_no_bookmark_it_starts_at_the_near_end():
-        marks = [_mark("a"), _mark("b")]
+        marks = [_mark("a"), _mark("b"), _mark("c")]
 
         found = (turned(marks, None, 1).project, turned(marks, "z", -1).project)
 
-        assert found == ("a", "b")
+        assert found == ("a", "c")
