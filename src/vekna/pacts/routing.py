@@ -62,7 +62,7 @@ class SocketPathError(Exception):
     pass
 
 
-Action = Literal["applied", "attached", "detached", "dropped"]
+Action = Literal["applied", "attached", "detached", "dropped", "forgotten"]
 
 
 # What the daemon did with one message. Emitted for every message, whether or

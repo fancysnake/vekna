@@ -1253,6 +1253,61 @@ class TestReplayed:
         assert cut is None
 
 
+def _ended_casts(
+    hub: Hub, *cast_ids: str, status: Literal["ok", "error"] = "ok"
+) -> None:
+    for cast_id in cast_ids:
+        hub.apply(_hello(cast_id))
+        hub.apply(CastGoodbye(cast_id=cast_id, status=status))
+
+
+class TestForgetting:
+    @staticmethod
+    def test_the_oldest_ended_casts_past_the_number_kept_are_forgotten_and_said():
+        seen: list[Routed] = []
+        hub = Hub(on_routed=seen.append, kept=2)
+        hub.apply(_hello("live"))
+
+        _ended_casts(hub, "c1", "c2", "c3")
+        surface = _Surface()
+        hub.attach_surface(surface)
+
+        assert list(hub.casts) == ["live", "c2", "c3"]
+        assert {message.cast_id for message in surface.sent} == {"live", "c2", "c3"}
+        assert Routed(kind="cast_goodbye", cast_id="c1", action="forgotten") in seen
+
+    @staticmethod
+    def test_a_failure_stays_until_it_is_marked_seen():
+        hub = Hub(kept=1)
+        _ended_casts(hub, "failed", status="error")
+        _ended_casts(hub, "c1", "c2")
+        held = list(hub.casts)
+
+        hub.mark(CastSeen(cast_id="failed"))
+        _ended_casts(hub, "c3")
+
+        assert held == ["failed", "c2"]
+        assert list(hub.casts) == ["c3"]
+
+    @staticmethod
+    def test_a_cast_that_left_a_tree_blocked_stays():
+        hub = Hub(kept=1)
+        _ended_casts(hub, "c1")
+        hub.apply(TreeBlocked(cast_id="c1", path="/tree", reason="dirty"))
+
+        _ended_casts(hub, "c2", "c3")
+
+        assert list(hub.casts) == ["c1", "c3"]
+
+    @staticmethod
+    def test_a_hub_told_no_number_keeps_every_cast():
+        hub = Hub()
+
+        _ended_casts(hub, "c1", "c2", "c3")
+
+        assert list(hub.casts) == ["c1", "c2", "c3"]
+
+
 class TestSeen:
     @staticmethod
     def test_a_failed_cast_marked_seen_is_said_to_every_surface_and_not_journaled():

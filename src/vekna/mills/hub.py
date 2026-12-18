@@ -115,7 +115,12 @@ class Hub(CastBoard, Routes):
         *,
         on_routed: Callable[[Routed], None] = _unrouted,
         on_journal: Callable[[CastMessage], None] = _unjournalled,
+        kept: int | None = None,
     ) -> None:
+        # How many ended casts are held; none is all of them. A surface is
+        # replayed every cast held, so a daemon holding all of them sends a
+        # late window its whole life.
+        self._kept = kept
         self._casts: dict[str, CastView] = {}
         self._surfaces: list[Surface] = []
         # The connection each cast is on, which is how the daemon writes back to
@@ -299,6 +304,25 @@ class Hub(CastBoard, Routes):
             return
         self._unclaim(message)
         self._accept(message)
+        if isinstance(message, CastGoodbye):
+            self._forget()
+
+    # The oldest ended casts past the number kept go; the journal still has
+    # them. A failure not marked seen stays, because only the hub holds the
+    # mark. A cast that left a tree blocked stays, to be told the tree is free.
+    def _forget(self) -> None:
+        if self._kept is None:
+            return
+        past = [
+            cast_id
+            for cast_id, view in self._casts.items()
+            if view.status in {"ok", "error", "disconnected"}
+            and (view.seen or not view.failed)
+            and view.blocked is None
+        ]
+        for cast_id in past[: max(len(past) - self._kept, 0)]:
+            del self._casts[cast_id]
+            self._say(kind="cast_goodbye", cast_id=cast_id, action="forgotten")
 
     # A claim ends with its prompt, however the prompt ends: answered,
     # withdrawn, the cast gone or reattached, or a replay starting over.
