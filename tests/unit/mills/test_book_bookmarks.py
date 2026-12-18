@@ -140,11 +140,3 @@ class TestTurned:
         found = (turned(marks, None, 1).project, turned(marks, "z", -1).project)
 
         assert found == ("a", "c")
-
-    @staticmethod
-    def test_a_turn_of_nothing_from_a_project_with_no_bookmark_is_the_last():
-        marks = [_mark("a"), _mark("b")]
-
-        found = turned(marks, None, 0).project
-
-        assert found == "b"

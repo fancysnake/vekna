@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Literal
 
 from vekna.pacts.casts import Bookmark, CastView, Counts, Reading, named
 
@@ -56,8 +57,10 @@ def _bookmark(views: list[CastView]) -> Bookmark:
 
 # The bookmark `step` places on from the one of the project the window shows,
 # wrapping round. From anywhere else it is the first one, or the last going back.
-def turned(marks: Sequence[Bookmark], project: str | None, step: int) -> Bookmark:
+def turned(
+    marks: Sequence[Bookmark], project: str | None, step: Literal[1, -1]
+) -> Bookmark:
     at = next((i for i, mark in enumerate(marks) if mark.project == project), None)
     if at is None:
-        return marks[0 if step > 0 else -1]
+        return marks[min(step, 0)]
     return marks[(at + step) % len(marks)]
