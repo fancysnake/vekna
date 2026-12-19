@@ -224,7 +224,7 @@ def _cast(*, view: CastView, reading: Reading, streak: tuple[CastView, ...]) -> 
 
 
 def cast_counts(view: CastView) -> Counts:
-    counted = live(view) or view.waiting or (view.failed and not view.seen)
+    counted = live(view) or view.waiting or view.unseen_failure
     return Counts([word(view)] if counted else [])
 
 

@@ -66,6 +66,7 @@ _CLAIMED_ELSEWHERE = "another surface has claimed the prompt"
 _STARTS_NOTHING = "this daemon starts no casts"
 _KEEPS_NO_POOL = "this daemon keeps no worktree pool"
 _NOT_FAILED = "no such failed cast"
+_PAST_KEPT = "more ended casts than the number kept"
 _NOT_BLOCKED = "the cast left no such tree blocked"
 _LOCKS = (LockAcquireRequested, LockGranted, LockDenied, LockReleased)
 _SLOTS = (CodingSlotRequested, CodingSlotGranted, CodingSlotReleased)
@@ -259,6 +260,7 @@ class Hub(CastBoard, Routes):
         view.ended.seen = request.seen
         self._fan_out(view.ended)
         self._say(kind=request.kind, cast_id=request.cast_id, action="applied")
+        self._forget()
         return view.ended
 
     # A cast read back from a journal. One the hub already holds stands: what
@@ -304,25 +306,35 @@ class Hub(CastBoard, Routes):
             return
         self._unclaim(message)
         self._accept(message)
-        if isinstance(message, CastGoodbye):
+        if isinstance(message, (CastGoodbye, TreeFreed, AwaitEnded, AwaitWithdrawn)):
             self._forget()
 
     # The oldest ended casts past the number kept go; the journal still has
-    # them. A failure not marked seen stays, because only the hub holds the
-    # mark. A cast that left a tree blocked stays, to be told the tree is free.
+    # them. Run whenever a cast becomes forgettable: it ends, its failure is
+    # marked seen, its blocked tree is freed, or the cast awaiting it stops.
+    # A cast another still awaits stays: the view is the only place that knows
+    # it ended when its goodbye could not be journaled.
     def _forget(self) -> None:
         if self._kept is None:
             return
+        awaited = {
+            request.child
+            for view in self._casts.values()
+            for request in view.on_children.values()
+        }
         past = [
             cast_id
             for cast_id, view in self._casts.items()
-            if view.status in {"ok", "error", "disconnected"}
-            and (view.seen or not view.failed)
-            and view.blocked is None
+            if view.forgettable and cast_id not in awaited
         ]
         for cast_id in past[: max(len(past) - self._kept, 0)]:
             del self._casts[cast_id]
-            self._say(kind="cast_goodbye", cast_id=cast_id, action="forgotten")
+            self._say(
+                kind="cast_goodbye",
+                cast_id=cast_id,
+                action="forgotten",
+                reason=_PAST_KEPT,
+            )
 
     # A claim ends with its prompt, however the prompt ends: answered,
     # withdrawn, the cast gone or reattached, or a replay starting over.

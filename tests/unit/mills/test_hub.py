@@ -1274,7 +1274,51 @@ class TestForgetting:
 
         assert list(hub.casts) == ["live", "c2", "c3"]
         assert {message.cast_id for message in surface.sent} == {"live", "c2", "c3"}
-        assert Routed(kind="cast_goodbye", cast_id="c1", action="forgotten") in seen
+        assert (
+            Routed(
+                kind="cast_goodbye",
+                cast_id="c1",
+                action="forgotten",
+                reason="more ended casts than the number kept",
+            )
+            in seen
+        )
+
+    @staticmethod
+    def test_marking_a_failure_seen_forgets_the_casts_past_the_number_kept():
+        hub = Hub(kept=1)
+        _ended_casts(hub, "failed", status="error")
+        _ended_casts(hub, "c1", "c2")
+
+        hub.mark(CastSeen(cast_id="failed"))
+
+        assert list(hub.casts) == ["c2"]
+
+    @staticmethod
+    def test_freeing_a_blocked_tree_forgets_the_casts_past_the_number_kept():
+        hub = Hub(kept=1)
+        _ended_casts(hub, "c1")
+        hub.apply(TreeBlocked(cast_id="c1", path="/tree", reason="dirty"))
+        _ended_casts(hub, "c2", "c3")
+
+        hub.apply(TreeFreed(cast_id="c1", path="/tree"))
+
+        assert list(hub.casts) == ["c3"]
+
+    @staticmethod
+    def test_a_cast_another_still_awaits_stays_until_the_await_ends():
+        hub = Hub(kept=1)
+        hub.apply(_hello("parent"))
+        hub.apply(AwaitRequested(cast_id="parent", request_id="w1", child="child"))
+        _ended_casts(hub, "child", "other")
+
+        held = list(hub.casts)
+        hub.apply(
+            AwaitEnded(cast_id="parent", request_id="w1", child="child", status="ok")
+        )
+
+        assert held == ["parent", "child", "other"]
+        assert list(hub.casts) == ["parent", "other"]
 
     @staticmethod
     def test_a_failure_stays_until_it_is_marked_seen():
