@@ -116,6 +116,19 @@ class CastView:
     def failed(self) -> bool:
         return self.status in {"error", "disconnected"}
 
+    @property
+    def unseen_failure(self) -> bool:
+        return self.failed and not self.seen
+
+    # An ended cast the daemon may drop: a failure not yet marked seen stays,
+    # because only the daemon holds the mark, and so does a cast that left a
+    # tree blocked, to be told the tree is free.
+    @property
+    def forgettable(self) -> bool:
+        return (
+            self.ended is not None and not self.unseen_failure and self.blocked is None
+        )
+
     # The last time the journal puts on the cast: nothing else in it is dated.
     @property
     def last_seen(self) -> datetime:

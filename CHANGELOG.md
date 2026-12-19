@@ -31,6 +31,14 @@ when.
   your user config. It defaults to 200, the number the daemon kept before. The
   daemon reads it when it starts.
 
+### Fixed
+
+- **A window on a daemon left up for days shows its casts at once.** The
+  daemon held every cast it had heard and sent a new window all of them, so
+  the window stayed empty or flashed one old cast after another as running.
+  The daemon now holds `[circle] kept_casts` ended casts and forgets the
+  oldest past that. It keeps a failure until you mark it seen.
+
 ## [3.3.0] - 2026-11-29
 
 ### Changed

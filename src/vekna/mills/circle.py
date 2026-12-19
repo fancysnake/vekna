@@ -457,7 +457,7 @@ class Circle(CastQueue):
     # A parked tree is back in the pool, so whatever cast left it blocked is
     # told the block is over, and no window goes on showing it.
     def _freed(self, tree: str) -> None:
-        for cast_id, view in self._hub.casts.items():
+        for cast_id, view in list(self._hub.casts.items()):
             if view.blocked is not None and view.blocked.path == tree:
                 self._hub.apply(TreeFreed(cast_id=cast_id, path=tree))
 
