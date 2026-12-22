@@ -44,7 +44,7 @@ _CAST_KEYS = "b back · q quit"
 _ANSWER_KEYS = "a <answer> · b back · q quit"
 _TAKES_OVER = "asked on its own terminal — answering here takes it over"
 _DELTA_TAIL = 12
-# A daemon left up holds every cast it has ever heard, and what an operator
+# A daemon left up holds hundreds of ended casts, and what an operator
 # came to look at is the ones still going. Every running cast shows whatever
 # else is on screen; the finished ones fill what is left, and `vekna log` has
 # the rest.
