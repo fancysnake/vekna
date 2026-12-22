@@ -84,15 +84,38 @@ class TestBookmarks:
     @staticmethod
     def test_bookmarks_are_ordered_by_the_name_of_the_project():
         casts = [
-            cast_view("c1", project="/work/zeta/.git"),
-            cast_view("c2", project="/home/alpha/.git"),
+            cast_view("c1", project="/home/zeta/.git"),
+            cast_view("c2", project="/work/alpha/.git"),
         ]
 
         marks = bookmarks(casts, _READING, NOW)
 
         assert [mark.project for mark in marks] == [
-            "/home/alpha/.git",
-            "/work/zeta/.git",
+            "/work/alpha/.git",
+            "/home/zeta/.git",
+        ]
+
+    @staticmethod
+    def test_projects_of_one_name_are_ordered_by_where_they_are():
+        casts = [
+            cast_view("c1", project="/work/app/.git"),
+            cast_view("c2", project="/home/app/.git"),
+        ]
+
+        marks = bookmarks(casts, _READING, NOW)
+
+        assert [mark.project for mark in marks] == ["/home/app/.git", "/work/app/.git"]
+
+    @staticmethod
+    def test_a_project_with_two_casts_is_marked_as_a_whole():
+        marks = bookmarks([cast_view("c1"), cast_view("c2")], _READING, NOW)
+
+        assert marks == [
+            Bookmark(
+                project="/proj/.git",
+                counts=Counts(["running", "running"]),
+                above=frozenset({_PROJECT}),
+            )
         ]
 
 
@@ -120,3 +143,11 @@ class TestTurned:
         found = (turned(marks, None, 1).project, turned(marks, "z", -1).project)
 
         assert found == ("a", "b")
+
+    @staticmethod
+    def test_a_step_that_is_not_forward_goes_back_from_nowhere():
+        marks = [_mark("a"), _mark("b"), _mark("c")]
+
+        found = (turned(marks, None, 0).project, turned(marks, None, -1).project)
+
+        assert found == ("c", "c")

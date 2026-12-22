@@ -143,8 +143,8 @@ top level only: `[circle] coding`, the limit on agents running at once,
 `[circle] total_processes`, the limit on casts running at once,
 `[circle] vigil_processes`, the limit on casts that
 [vigils](cli.md#vigils) started, and `[circle] kept_casts`, how many ended
-casts the journal keeps. The whole of [`[discord]`](cli.md#discord) is
-the machine's too.
+casts the journal and the daemon keep. The whole of
+[`[discord]`](cli.md#discord) is the machine's too.
 
 ### When a project still needs a `.vekna.toml`
 
