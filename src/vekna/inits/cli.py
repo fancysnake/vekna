@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Collection, Coroutine, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Literal, Protocol, TypeVar, cast
@@ -49,6 +49,7 @@ from vekna.wire import (
     CastRequested,
     FailedTree,
     Opening,
+    ReplayMark,
     SurfaceHello,
     WireMessage,
     daemon_version,
@@ -83,6 +84,8 @@ _DEBUG_LOG = "debug.log"
 _DAEMON_ENDED = "the daemon ended"
 _VIEW_STOPPED = "the view stopped"
 _PAST_UNREAD = "past casts not read from the journal"
+# A daemon that marks its replay sends the first mark before anything else.
+_MARK_SECONDS = 0.5
 _CUT_SHORT = "with a log cut short"
 _CUT_WHERE = "`vekna log <id>` says where"
 _NAMED = 3
@@ -376,14 +379,26 @@ def _versions(daemon: str) -> str:
     return f"vekna {VERSION}" + ("" if daemon == VERSION else f" · daemon {daemon}")
 
 
-# What a daemon sends a surface is what it heard from its casts, and the
-# refusal of a cast this window asked for. Returns once the daemon has gone.
+def _unmarked(_: ReplayMark) -> None:
+    pass
+
+
+# What a daemon sends a surface is what it heard from its casts, the refusal of
+# a cast this window asked for, and the marks around its replay when the window
+# asked for them. Returns once the daemon has gone.
 async def _listen(
-    line: _Line, *, hub: Hub, say: Callable[[str], None], changed: Callable[[], None]
+    line: _Line,
+    *,
+    hub: Hub,
+    say: Callable[[str], None],
+    changed: Callable[[], None],
+    marked: Callable[[ReplayMark], None] = _unmarked,
 ) -> None:
     async for message in read_frames(line.reader):
         if isinstance(message, CastRefused):
             say(message.reason)
+        elif isinstance(message, ReplayMark):
+            marked(message)
         elif isinstance(message, CastMessage):
             hub.apply(message)
             changed()
@@ -432,13 +447,34 @@ def _cut_note(cut: list[str]) -> str:
     return f"{len(cut)} past cast(s) {_CUT_SHORT}: {named}{more} — {_CUT_WHERE}"
 
 
+# Where the daemon's replay is, by the marks the window heard of it.
+@dataclass(frozen=True)
+class _Replay:
+    began: asyncio.Event = field(default_factory=asyncio.Event)
+    ended: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def hear(self, mark: ReplayMark) -> None:
+        (self.ended if mark.ended else self.began).set()
+
+    # None for a daemon that marks no replay.
+    def going(self) -> bool | None:
+        return not self.ended.is_set() if self.began.is_set() else None
+
+    # Returns when the replay has ended, or at once for a daemon that marks none.
+    async def over(self) -> None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self.began.wait(), _MARK_SECONDS)
+            await self.ended.wait()
+
+
 # The same window in Textual: the daemon's casts in a table, the one under the
 # cursor beside it, prompts in a dialog. Its line to the daemon and its replay
 # are the line view's; only the painting differs.
 async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
     hub = Hub()
-    line = await _opened(opening=SurfaceHello(), debug=debug)
+    line = await _opened(opening=SurfaceHello(marks_replay=True), debug=debug)
     after, ignored = history_after(Path.cwd())
+    replay = _Replay()
     app = VeknaApp(
         casts=hub,
         opened=Opened(
@@ -458,11 +494,14 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
         outside=Outside(
             branch_of=branch_of,
             history_after=partial(asyncio.to_thread, history_after, Path.cwd()),
+            replaying=replay.going,
         ),
     )
 
     async def listen() -> None:
-        await _listen(line, hub=hub, say=app.say, changed=app.changed)
+        await _listen(
+            line, hub=hub, say=app.say, changed=app.changed, marked=replay.hear
+        )
         app.exit(message=_DAEMON_ENDED)
 
     # A listener that broke leaves a picture nothing will change again.
@@ -470,7 +509,10 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
         if not task.cancelled() and (error := task.exception()) is not None:
             app.exit(message=f"{_VIEW_STOPPED}: {error!r}")
 
+    # Reading the journal while the replay comes in makes the replay, and so
+    # the first picture, several times slower: a marked replay is let end first.
     async def recall() -> None:
+        await replay.over()
         try:
             cut = await recall_past(hub, Journal(default_runs_root()))
         except OSError as error:

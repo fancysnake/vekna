@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import assert_never
 
 from rich.text import Text
+from textual.content import Content
 
 from vekna.mills.book.contents import rite_tree, walked
 from vekna.mills.book.words import (
@@ -59,6 +60,11 @@ _RITE_LOOK: dict[RiteStatus, Text] = {
 }
 _HERE = "◆"
 _ASKS = "bold yellow"
+_ALL = "all"
+_TAB_KEYS = "`123456789"
+# The tab the window is on: its name filled, what follows it on a paler fill.
+_TAB_ON = "bold $text on $primary"
+_TAB_ON_REST = " on $primary-muted"
 NO_CAST = "no cast here — c starts one"
 LEAVES = "esc leaves"
 
@@ -98,25 +104,37 @@ def tally(counts: Counts) -> Text:
     for index, (count, said) in enumerate(shown):
         if index:
             text.append(", ", "dim")
-        style = str(_CAST_LOOK[said].style)
-        if said in {"failed", "aborted"}:
-            style = f"bold {style}"
-        text.append(f"{count} {said}", style)
+        text.append(f"{count} {said}", _count_style(said))
     text.append(")", "dim")
     return text
 
 
-# The bookmarks in one line after the key that turns to the next, each with
-# what a fold of it would say, and the one of the project the window shows
-# marked. `on` is that project, none while the window shows every project.
-def ribbons(marks: Sequence[Bookmark], on: str | None) -> Text:
-    text = Text("tab", "dim")
-    for mark in marks:
-        name = named(mark.project) + (f" {mark.ritual}" if mark.ritual else "")
-        text.append("  ")
-        text.append(name, "reverse" if mark.project == on else "")
-        text.append_text(tally(mark.counts))
-    return text
+def _count_style(said: Word) -> str:
+    style = str(_CAST_LOOK[said].style)
+    return f"bold {style}" if said in {"failed", "aborted"} else style
+
+
+# The tabs in one line, each after the key that turns to it, which the first
+# ten have: every project, then each bookmark as the project, the ritual of its
+# one cast, and each count of its casts behind the glyph a cast line has. `on`
+# is the project the window shows, whose tab is the filled one; none fills the
+# first.
+def ribbons(marks: Sequence[Bookmark], on: str | None) -> Content:
+    parts: list[tuple[str, str]] = []
+    for at, mark in enumerate((None, *marks)):
+        chosen = (mark.project if mark else None) == on
+        rest = _TAB_ON_REST if chosen else ""
+        name = named(mark.project) if mark else _ALL
+        key = f" {_TAB_KEYS[at : at + 1]}".rstrip()
+        parts += [("│" * bool(parts), "dim"), (key, f"dim{rest}")]
+        parts.append((f" {name} ", _TAB_ON if chosen else ""))
+        if mark is not None and mark.ritual:
+            parts.append((f"{mark.ritual} ", f"dim{rest}"))
+        parts += [
+            (f"{_CAST_LOOK[said].plain}{count} ", _count_style(said) + rest)
+            for count, said in tallied(mark.counts if mark else Counts())
+        ]
+    return Content.assemble(*parts)
 
 
 # A cast line says when it began, in the history view when it ended.

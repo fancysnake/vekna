@@ -330,7 +330,9 @@ says when the value changed.
 | `space` | on a cast, open its whole rite tree or close it; elsewhere, fold the line or open it again |
 | `f` | fold every line that holds casts, or open them all again |
 | `w` | the next line that asks, a fold included |
-| `tab` / `shift+tab` | the next bookmark in the top bar, or the one before: the project it names, alone, with the cursor on its cast |
+| `tab` / `shift+tab` or `ctrl+tab` | the keys go to the next of the contents, the tabs and the output, or to the one before |
+| `←` / `→` on the tabs | the tab beside: every project, or the project it names, alone, with the cursor on its cast |
+| `` ` `` / `1` … `9` | the tab of every project, or the project tab with that number, from any pane |
 | `j` / `k` / `h` | down, up, to the line above in the tree |
 | `c` | start a ritual here: `c <ritual> [--flag value …]` |
 | `t` | take over the running cast under the cursor, or the first one that asks under a fold |

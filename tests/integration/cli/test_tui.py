@@ -1062,7 +1062,9 @@ def _ended(hub: Hub) -> None:
 
 # A window that fits its tree to its height, over a project with a cast two
 # rites in and a cast that ended.
-def _fitting(hub: Hub | None = None) -> VeknaApp:
+def _fitting(
+    hub: Hub | None = None, replaying: Callable[[], bool | None] = lambda: None
+) -> VeknaApp:
     if hub is None:
         hub = Hub()
         _running(hub)
@@ -1087,7 +1089,10 @@ def _fitting(hub: Hub | None = None) -> VeknaApp:
         ),
         daemon=_Vigils().to_daemon(send=lambda _: None, mark=mark),
         outside=Outside(
-            branch_of=branch_of, history_after=history_after, now=lambda: _NOW
+            branch_of=branch_of,
+            history_after=history_after,
+            now=lambda: _NOW,
+            replaying=replaying,
         ),
     )
 
@@ -1123,7 +1128,7 @@ class TestFitting:
     async def test_a_short_window_opens_with_all_but_what_runs_folded():
         app = _fitting()
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
 
             lines = _shape(app)
@@ -1147,7 +1152,7 @@ class TestFitting:
         _running(hub)
         app = _fitting(hub)
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_PAINTED)
             early = _shape(app)
             _ended(hub)
@@ -1173,7 +1178,7 @@ class TestFitting:
     async def test_a_change_of_scope_fits_the_tree_again(key: str, project: str):
         app = _fitting()
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f")
             await pilot.pause(_PAINTED)
@@ -1196,7 +1201,7 @@ class TestFitting:
     async def test_the_every_project_command_fits_the_tree_again():
         app = _fitting()
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
             await pilot.press("f", ":", "g", "enter")
             await pilot.pause(_PAINTED)
@@ -1212,6 +1217,86 @@ class TestFitting:
         ]
 
     @staticmethod
+    async def test_a_replay_the_daemon_marks_is_drawn_once_it_has_ended(
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr("vekna.gates.cli.tui._SETTLE_SECONDS", 0)
+        monkeypatch.setattr("vekna.gates.cli.tui._FIT_WAIT_SECONDS", 0)
+        hub = Hub()
+        _running(hub)
+        marks = [True]
+        app = _fitting(hub, lambda: marks[-1])
+
+        async with app.run_test(size=(100, 9)) as pilot:
+            await pilot.pause(_PAINTED)
+            early = _shape(app)
+            reading = _text(app, "#head")
+            _ended(hub)
+            marks.append(False)
+            app.changed()
+            await _eventually(pilot, lambda: bool(_shape(app)))
+
+            lines = _shape(app)
+        assert early == []
+        assert reading == "the daemon is replaying its casts · 1 so far"
+        assert lines == [
+            "proj (1 running)",
+            "ci_watch",
+            "▶ @now",
+            "✓ watch",
+            "▶ report",
+            "▸ finished",
+        ]
+
+    @staticmethod
+    async def test_a_tab_key_during_a_marked_replay_leaves_the_fit_for_its_end(
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr("vekna.gates.cli.tui._SETTLE_SECONDS", 0)
+        monkeypatch.setattr("vekna.gates.cli.tui._FIT_WAIT_SECONDS", 0)
+        hub = Hub()
+        _running(hub)
+        marks = [True]
+        app = _fitting(hub, lambda: marks[-1])
+
+        async with app.run_test(size=(100, 9)) as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("1")
+            await pilot.pause(_PAINTED)
+            during = _shape(app)
+            _ended(hub)
+            marks.append(False)
+            app.changed()
+            await _eventually(pilot, lambda: bool(_shape(app)))
+
+            lines = _shape(app)
+        assert during == []
+        assert lines == [
+            "proj (1 running)",
+            "ci_watch",
+            "▶ @now",
+            "✓ watch",
+            "▶ report",
+            "▸ finished",
+        ]
+
+    @staticmethod
+    async def test_the_all_projects_tab_keeps_the_folds_made_by_hand():
+        app = _fitting()
+
+        async with app.run_test(size=(100, 9)) as pilot:
+            await pilot.pause(_SETTLED)
+            await pilot.press("f")
+            await pilot.pause(_PAINTED)
+            folded = _shape(app)
+            await pilot.press("grave_accent")
+            await pilot.pause(_PAINTED)
+
+            lines = _shape(app)
+        assert folded == ["▸ proj (1 running)"]
+        assert lines == ["▸ proj ◆ (1 running)"]
+
+    @staticmethod
     async def test_a_daemon_that_never_goes_quiet_does_not_hold_the_tree_back(
         monkeypatch: pytest.MonkeyPatch,
     ):
@@ -1220,7 +1305,7 @@ class TestFitting:
         _running(hub)
         app = _fitting(hub)
 
-        async with app.run_test(size=(100, 10)) as pilot:
+        async with app.run_test(size=(100, 9)) as pilot:
             for number in range(8):
                 hub.apply(_hello(f"n{number}", "sweep"))
                 app.changed()
@@ -3029,7 +3114,7 @@ def _hello_in(project: str, cast_id: str, ritual: str) -> CastHello:
 @pytest.mark.asyncio
 class TestBookmarks:
     @staticmethod
-    async def test_tab_turns_to_each_project_with_a_live_cast_and_wraps_round():
+    async def test_the_arrows_on_the_tabs_turn_to_each_tab_and_wrap_round():
         hub = Hub()
         hub.apply(_hello("c1", "nap"))
         hub.apply(_hello_in("zeta", "c2", "ci_watch"))
@@ -3040,24 +3125,64 @@ class TestBookmarks:
         async with app.run_test(size=(120, 24)) as pilot:
             await pilot.pause(_PAINTED)
             bookmarks = _text(app, "#bookmarks")
-            for key in ("tab", "tab", "tab", "shift+tab"):
+            await pilot.press("tab")
+            for key in ("right", "right", "right", "left", "left"):
                 await pilot.press(key)
                 await pilot.pause(_PAINTED)
                 seen.append((_text(app, "#scope"), _cursor(app)))
 
         assert bookmarks == (
-            "tab  alpha pr_fix (1 running)  proj nap (1 running)"
-            "  zeta ci_watch (1 running)"
+            " ` all │ 1 alpha pr_fix ▶1 │ 2 proj nap ▶1 │ 3 zeta ci_watch ▶1 "
         )
         assert seen == [
             ("1 running  (zeta)", "c:c2"),
+            ("3 running  (all projects)", "c:c2"),
             ("1 running  (alpha)", "c:c3"),
-            ("1 running  (proj)", "c:c1"),
-            ("1 running  (alpha)", "c:c3"),
+            ("3 running  (all projects)", "c:c3"),
+            ("1 running  (zeta)", "c:c2"),
         ]
 
     @staticmethod
-    async def test_with_no_live_cast_there_is_no_bar_and_tab_says_so():
+    async def test_tab_gives_the_keys_to_the_next_pane_and_ctrl_tab_to_the_one_before():
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        app = _app(hub, [])
+        focused: list[str | None] = []
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            for key in ("tab", "tab", "tab", "ctrl+tab", "shift+tab"):
+                await pilot.press(key)
+                focused.append(app.focused.id if app.focused else None)
+
+        assert focused == ["bookmarks", "log", "contents", "log", "bookmarks"]
+
+    @staticmethod
+    async def test_a_key_on_a_tab_turns_to_it_from_the_contents_and_says_when_none():
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        hub.apply(_hello_in("alpha", "c2", "pr_fix"))
+        app = _app(hub, [])
+        seen: list[tuple[str, str]] = []
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            for key in ("1", "grave_accent", "2", "3"):
+                await pilot.press(key)
+                await pilot.pause(_PAINTED)
+                seen.append((_text(app, "#scope"), _text(app, "#note")))
+
+            focused = app.focused.id if app.focused else None
+        assert seen == [
+            ("1 running  (alpha)", "on alpha · c casts in /alpha"),
+            ("2 running  (all projects)", "on alpha · c casts in /alpha"),
+            ("1 running  (proj)", "on proj · c casts in /proj"),
+            ("1 running  (proj)", "no tab on 3"),
+        ]
+        assert focused == "contents"
+
+    @staticmethod
+    async def test_with_no_live_cast_the_bar_holds_every_project_and_the_opened_one():
         hub = Hub()
         hub.apply(_hello("c1", "nap"))
         hub.apply(CastGoodbye(cast_id="c1", status="ok"))
@@ -3065,18 +3190,12 @@ class TestBookmarks:
 
         async with app.run_test() as pilot:
             await pilot.pause(_PAINTED)
-            await pilot.press("tab")
-            await pilot.pause(_PAINTED)
 
-            shown = app.query_one("#bookmarks").display
-            note = _text(app, "#note")
-            scope = _text(app, "#scope")
-        assert not shown
-        assert note == "no bookmarks — a project gets one while a cast of it is live"
-        assert scope == "1 done  (proj)"
+            bookmarks = _text(app, "#bookmarks")
+        assert bookmarks == " ` all │ 1 proj "
 
     @staticmethod
-    async def test_a_bookmark_opens_the_folds_over_a_failure_until_it_is_seen():
+    async def test_a_tab_opens_the_folds_over_a_failure_and_counts_it_until_seen():
         hub = Hub()
         hub.apply(_hello_in("alpha", "c1", "pr_fix"))
         hub.apply(CastGoodbye(cast_id="c1", status="error"))
@@ -3087,19 +3206,23 @@ class TestBookmarks:
             await pilot.press("g", "f")
             await pilot.pause(_PAINTED)
             folded = _contents(app)
-            await pilot.press("tab")
+            await pilot.press("1")
             await pilot.pause(_PAINTED)
             opened = (_text(app, "#bookmarks"), _text(app, "#scope"), _cursor(app))
             await pilot.press("s")
             await pilot.pause(_PAINTED)
 
-            shown = app.query_one("#bookmarks").display
+            seen = _text(app, "#bookmarks")
         assert folded == ["▸ alpha (1 failed)"]
-        assert opened == ("tab  alpha pr_fix (1 failed)", "1 failed  (alpha)", "c:c1")
-        assert not shown
+        assert opened == (
+            " ` all │ 1 alpha pr_fix ✗1 │ 2 proj ",
+            "1 failed  (alpha)",
+            "c:c1",
+        )
+        assert seen == " ` all │ 1 alpha │ 2 proj "
 
     @staticmethod
-    async def test_a_project_with_several_casts_is_one_bookmark_that_counts_them():
+    async def test_a_project_with_several_casts_is_one_tab_that_counts_them():
         hub = Hub()
         hub.apply(_hello_in("alpha", "c1", "pr_fix"))
         hub.apply(_hello_in("alpha", "c2", "nap"))
@@ -3108,16 +3231,16 @@ class TestBookmarks:
 
         async with app.run_test() as pilot:
             await pilot.pause(_PAINTED)
-            await pilot.press("tab")
+            await pilot.press("1")
             await pilot.pause(_PAINTED)
 
             bookmarks = _text(app, "#bookmarks")
             scope = _text(app, "#scope")
-        assert bookmarks == "tab  alpha (1 running, 1 waiting)"
+        assert bookmarks == " ` all │ 1 alpha ▶1 ⏸1 │ 2 proj "
         assert scope == "1 running · 1 waiting  (alpha)"
 
     @staticmethod
-    async def test_bookmarks_wider_than_the_window_stay_on_one_line():
+    async def test_tabs_wider_than_the_right_page_stay_on_one_line():
         hub = Hub()
         for number in range(6):
             hub.apply(_hello_in(f"project_{number}", f"c{number}", "ci_watch"))
@@ -3129,11 +3252,11 @@ class TestBookmarks:
             top = app.query_one("#bookmarks", Static)
             lines = [strip.text for strip in top.render_lines(top.region.reset_offset)]
             scrolls = app.screen.show_horizontal_scrollbar
-        assert lines == [" tab  project_0 ci_watch (1 running)  project_1 ci_watch (… "]
+        assert lines == [" ` all │ 1 proj │ 2 project…", "─" * 28]
         assert not scrolls
 
     @staticmethod
-    async def test_a_bookmarked_cast_another_one_stands_for_leaves_the_cursor():
+    async def test_a_tab_on_a_cast_another_one_stands_for_leaves_the_cursor():
         hub = Hub()
         for cast_id, age in (("c1", 30), ("c2", 20)):
             began = _NOW - timedelta(seconds=age)
@@ -3144,10 +3267,10 @@ class TestBookmarks:
 
         async with app.run_test() as pilot:
             await pilot.pause(_PAINTED)
-            await pilot.press("tab")
+            await pilot.press("1")
             await pilot.pause(_PAINTED)
 
             bookmarks = _text(app, "#bookmarks")
             cursor = _cursor(app)
-        assert bookmarks == "tab  proj sweep (1 failed)"
+        assert bookmarks == " ` all │ 1 proj sweep ✗1 "
         assert cursor == "c:c2"

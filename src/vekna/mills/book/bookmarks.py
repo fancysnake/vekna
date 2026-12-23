@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Literal
 
@@ -19,16 +19,24 @@ def _by_name(held: tuple[str, list[CastView]]) -> tuple[str, str]:
     return named(held[0]), held[0]
 
 
-# The bar along the top: a bookmark for every project with a cast the tree
-# view counts, by project name, so one keeps its place while casts come and go.
+# The bar of tabs: a bookmark for every project with a cast the tree view
+# counts and for every project in `kept`, by project name, so one keeps its
+# place while casts come and go.
 def bookmarks(
-    casts: Sequence[CastView], reading: Reading, now: datetime
+    *,
+    casts: Sequence[CastView],
+    reading: Reading,
+    now: datetime,
+    kept: Collection[str] = (),
 ) -> list[Bookmark]:
-    held: dict[str, list[CastView]] = {}
+    held: dict[str, list[CastView]] = {project: [] for project in kept}
     for view in casts:
         if cast_counts(view) and not historic(view, reading, now):
             held.setdefault(view.hello.project, []).append(view)
-    return [_bookmark(views) for _, views in sorted(held.items(), key=_by_name)]
+    return [
+        _bookmark(views) if views else Bookmark(project=project)
+        for project, views in sorted(held.items(), key=_by_name)
+    ]
 
 
 def _bookmark(views: list[CastView]) -> Bookmark:
@@ -55,12 +63,11 @@ def _bookmark(views: list[CastView]) -> Bookmark:
     )
 
 
-# The bookmark `step` places on from the one of the project the window shows,
-# wrapping round. From anywhere else it is the first one, or the last going back.
+# The place of the tab after or before the one of the project the window shows,
+# wrapping round. The first tab is every project: none stands for it, as the
+# tab and as the project shown.
 def turned(
-    marks: Sequence[Bookmark], project: str | None, step: Literal[1, -1]
-) -> Bookmark:
-    at = next((i for i, mark in enumerate(marks) if mark.project == project), None)
-    if at is None:
-        return marks[min(step, 0)]
-    return marks[(at + step) % len(marks)]
+    tabs: Sequence[Bookmark | None], project: str | None, to: Literal["next", "before"]
+) -> int:
+    at = next((i for i, tab in enumerate(tabs) if tab and tab.project == project), 0)
+    return (at + (1 if to == "next" else -1)) % len(tabs)
