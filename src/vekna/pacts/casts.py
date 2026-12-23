@@ -257,8 +257,8 @@ class Entry:  # pylint: disable=too-many-instance-attributes
 @dataclass(frozen=True)
 class Bookmark:
     project: str
-    counts: Counts
-    above: frozenset[str]
+    counts: Counts = field(default_factory=Counts)
+    above: frozenset[str] = frozenset()
     ritual: str | None = None
     key: str | None = None
 

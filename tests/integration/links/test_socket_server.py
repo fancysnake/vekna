@@ -29,6 +29,7 @@ from vekna.wire import (
     DecideReleased,
     DecideResolved,
     HeldTree,
+    ReplayMark,
     RiteDelta,
     StopRequested,
     SurfaceHello,
@@ -184,6 +185,13 @@ async def _eventually(ready: Callable[[], bool]) -> None:
 async def _settle() -> None:
     for _ in range(10):
         await asyncio.sleep(0)
+
+
+# A daemon that holds one cast, which a surface is sent as it attaches.
+class _Replaying(_Daemon):
+    def attach_surface(self, surface: Surface) -> None:
+        super().attach_surface(surface)
+        surface.send(_hello())
 
 
 @pytest.fixture(name="socket_path")
@@ -410,6 +418,40 @@ class TestServing:
         heard = await anext(aiter(read_frames(reader)))
 
         assert heard == _hello()
+        writer.close()
+        await server.close()
+
+    @staticmethod
+    async def test_a_surface_that_asks_is_sent_marks_around_its_replay(
+        socket_path: Path,
+    ):
+        daemon = _Replaying()
+        server = await daemon.start(socket_path)
+
+        reader, writer = await attach(socket_path)
+        writer.write(encode_frame(SurfaceHello(marks_replay=True)))
+        await writer.drain()
+        frames = aiter(read_frames(reader))
+        heard = [await anext(frames) for _ in range(3)]
+
+        assert heard == [ReplayMark(ended=False), _hello(), ReplayMark(ended=True)]
+        writer.close()
+        await server.close()
+
+    @staticmethod
+    async def test_a_surface_that_does_not_ask_is_sent_no_marks(socket_path: Path):
+        daemon = _Replaying()
+        server = await daemon.start(socket_path)
+
+        reader, writer = await attach(socket_path)
+        writer.write(encode_frame(SurfaceHello()))
+        await writer.drain()
+        await _eventually(lambda: bool(daemon.attached))
+        daemon.attached[0].send(CastGoodbye(cast_id="c1", status="ok"))
+        frames = aiter(read_frames(reader))
+        heard = [await anext(frames) for _ in range(2)]
+
+        assert heard == [_hello(), CastGoodbye(cast_id="c1", status="ok")]
         writer.close()
         await server.close()
 

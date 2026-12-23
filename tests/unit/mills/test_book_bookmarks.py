@@ -16,14 +16,15 @@ def _failed(cast_id: str, *, seen: bool = False) -> CastView:
     return view
 
 
-def _mark(project: str) -> Bookmark:
-    return Bookmark(project=project, counts=Counts(), above=frozenset())
+_TABS = [None, Bookmark(project="a"), Bookmark(project="b")]
 
 
 class TestBookmarks:
     @staticmethod
     def test_a_project_with_one_live_cast_is_marked_at_that_cast():
-        marks = bookmarks([cast_view("c1", ritual="heal")], _READING, NOW)
+        marks = bookmarks(
+            casts=[cast_view("c1", ritual="heal")], reading=_READING, now=NOW
+        )
 
         assert marks == [
             Bookmark(
@@ -40,7 +41,9 @@ class TestBookmarks:
         asking = cast_view("c2", ritual="heal")
         ask(asking, "q1")
 
-        marks = bookmarks([cast_view("c1"), asking, _failed("c3")], _READING, NOW)
+        marks = bookmarks(
+            casts=[cast_view("c1"), asking, _failed("c3")], reading=_READING, now=NOW
+        )
 
         assert marks == [
             Bookmark(
@@ -52,7 +55,9 @@ class TestBookmarks:
 
     @staticmethod
     def test_two_casts_are_enough_to_mark_the_project_as_a_whole():
-        marks = bookmarks([cast_view("c1"), cast_view("c2")], _READING, NOW)
+        marks = bookmarks(
+            casts=[cast_view("c1"), cast_view("c2")], reading=_READING, now=NOW
+        )
 
         assert marks == [
             Bookmark(
@@ -66,13 +71,32 @@ class TestBookmarks:
     def test_a_cast_that_ended_well_or_failed_and_was_seen_holds_no_bookmark():
         casts = [cast_view("c1", status="ok"), _failed("c2", seen=True)]
 
-        marks = bookmarks(casts, _READING, NOW)
+        marks = bookmarks(casts=casts, reading=_READING, now=NOW)
 
         assert not marks
 
     @staticmethod
+    def test_a_kept_project_holds_a_bookmark_with_no_cast_and_keeps_its_casts():
+        casts = [cast_view("c1", ritual="heal")]
+
+        marks = bookmarks(
+            casts=casts, reading=_READING, now=NOW, kept={"/a/.git", "/proj/.git"}
+        )
+
+        assert marks == [
+            Bookmark(project="/a/.git"),
+            Bookmark(
+                project="/proj/.git",
+                counts=Counts(["running"]),
+                above=frozenset({_PROJECT, "r:/proj/.git:heal"}),
+                ritual="heal",
+                key="c:c1",
+            ),
+        ]
+
+    @staticmethod
     def test_a_failure_not_seen_keeps_its_bookmark_under_finished():
-        marks = bookmarks([_failed("c1")], _READING, NOW)
+        marks = bookmarks(casts=[_failed("c1")], reading=_READING, now=NOW)
 
         assert marks == [
             Bookmark(
@@ -89,7 +113,7 @@ class TestBookmarks:
         old = _failed("c1")
         backdate(add_rite(old, "r1", status="error"), _HOUR)
 
-        marks = bookmarks([old], _READING, NOW)
+        marks = bookmarks(casts=[old], reading=_READING, now=NOW)
 
         assert not marks
 
@@ -100,7 +124,7 @@ class TestBookmarks:
             cast_view("c2", project="/work/alpha/.git"),
         ]
 
-        marks = bookmarks(casts, _READING, NOW)
+        marks = bookmarks(casts=casts, reading=_READING, now=NOW)
 
         assert [mark.project for mark in marks] == [
             "/work/alpha/.git",
@@ -114,32 +138,24 @@ class TestBookmarks:
             cast_view("c2", project="/home/app/.git"),
         ]
 
-        marks = bookmarks(casts, _READING, NOW)
+        marks = bookmarks(casts=casts, reading=_READING, now=NOW)
 
         assert [mark.project for mark in marks] == ["/home/app/.git", "/work/app/.git"]
 
 
 class TestTurned:
     @staticmethod
-    def test_the_next_one_after_the_last_is_the_first():
-        marks = [_mark("a"), _mark("b"), _mark("c")]
+    def test_the_tab_after_the_last_is_the_one_of_every_project():
+        found = [turned(_TABS, on, "next") for on in (None, "a", "b")]
 
-        found = [turned(marks, on, 1).project for on in ("a", "b", "c")]
-
-        assert found == ["b", "c", "a"]
+        assert found == [1, 2, 0]
 
     @staticmethod
-    def test_the_one_before_the_first_is_the_last():
-        marks = [_mark("a"), _mark("b"), _mark("c")]
+    def test_the_tab_before_the_one_of_every_project_is_the_last():
+        found = [turned(_TABS, on, "before") for on in (None, "a", "b")]
 
-        found = [turned(marks, on, -1).project for on in ("a", "b", "c")]
-
-        assert found == ["c", "a", "b"]
+        assert found == [2, 0, 1]
 
     @staticmethod
-    def test_from_a_project_with_no_bookmark_it_starts_at_the_near_end():
-        marks = [_mark("a"), _mark("b"), _mark("c")]
-
-        found = (turned(marks, None, 1).project, turned(marks, "z", -1).project)
-
-        assert found == ("a", "c")
+    def test_a_project_with_no_tab_counts_as_every_project():
+        assert turned(_TABS, "z", "next") == 1

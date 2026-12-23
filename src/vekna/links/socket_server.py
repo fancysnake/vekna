@@ -22,6 +22,7 @@ from vekna.wire import (
     DecideClaimed,
     DecideReleased,
     DecideResolved,
+    ReplayMark,
     StopRequested,
     SurfaceHello,
     VersionRequested,
@@ -137,7 +138,12 @@ async def serve(*, path: Path, routes: Routes) -> Serving:
         try:
             opened = await _opening(frames)
             if isinstance(opened, SurfaceHello):
-                await _as_surface(frames, SocketSurface(writer), routes=routes)
+                await _as_surface(
+                    frames,
+                    SocketSurface(writer),
+                    routes=routes,
+                    marks_replay=opened.marks_replay,
+                )
             elif isinstance(opened, StopRequested):
                 _log.info("stop asked by %s", _asker(writer))
                 stopping.set()
@@ -228,11 +234,20 @@ async def _opening(frames: AsyncIterator[WireMessage]) -> WireMessage | None:
 
 # A surface is fanned out to, and says five things back: start a cast, claim
 # a prompt, release its claim, answer a prompt, and cancel a cast. Anything
-# else it sends is read past, to notice the disconnect.
+# else it sends is read past, to notice the disconnect. Attaching sends it the
+# whole replay, so the marks around that are the replay's two ends.
 async def _as_surface(
-    frames: AsyncIterator[WireMessage], surface: Surface, *, routes: Routes
+    frames: AsyncIterator[WireMessage],
+    surface: Surface,
+    *,
+    routes: Routes,
+    marks_replay: bool,
 ) -> None:
+    if marks_replay:
+        surface.send(ReplayMark(ended=False))
     routes.attach_surface(surface)
+    if marks_replay:
+        surface.send(ReplayMark(ended=True))
     try:
         with contextlib.suppress(ValueError, OSError):
             async for message in frames:

@@ -24,7 +24,7 @@ from vekna.mills.book.contents import (
     walked,
 )
 from vekna.mills.book.words import clock, counted, labelled, live, top_prompt
-from vekna.pacts.casts import Casts, CastView, Entry, Reading, checkout, named
+from vekna.pacts.casts import Bookmark, Casts, CastView, Entry, Reading, checkout, named
 from vekna.wire import (
     CastCancelRequested,
     CastSeen,
@@ -36,7 +36,7 @@ from vekna.wire import (
 
 from .commands import cast_again, request_cast, send_answer
 from .page import LEAVES, head, holder, line_text, output, taken_head, taken_output
-from .pane import Output, Ribbons
+from .pane import Contents, Output, Ribbons
 from .screen import ordered, scoped
 
 _COALESCE_SECONDS = 0.1
@@ -47,8 +47,9 @@ _TICK_SECONDS = 1.0
 _BRANCH_SECONDS = 3.0
 # How often the window reads its config again, so an edit counts within this.
 _CONFIG_SECONDS = 5.0
-# shortcut: a replay is taken as over when no cast came or ended for this
-# long, since the wire has no message that ends one; add one when it does.
+# A daemon that marks its replay says when it is over. One that predates the
+# marks does not, and its replay is taken as over when no cast came or ended
+# for this long.
 _SETTLE_SECONDS = 0.3
 # A tree that casts keep changing is still drawn: the question line and the
 # output must not wait on a daemon that never goes quiet.
@@ -57,8 +58,8 @@ _NOTHING_WAITING = "nothing to answer — pick a waiting cast first"
 _ASKS_NOTHING = "the cast asks nothing right now"
 _NOTHING_TO_MARK = "only a failed cast can be marked seen"
 _NOTHING_TO_TAKE = "only a running cast can be taken over"
-_NO_BOOKMARKS = "no bookmarks — a project gets one while a cast of it is live"
 _ANSWER_HERE = "answer here"
+_REPLAYING = "the daemon is replaying its casts"
 _TYPE_FIRST = "type an answer first"
 _QUESTION_CHANGED = "the question changed — your answer was not sent"
 _VIGILS_SECONDS = 3.0
@@ -68,9 +69,10 @@ _VIGILS_UNSAID = (
     "the daemon did not say whether its vigils are paused: it is gone, or it"
     " predates pausing them"
 )
-# What `g`, `p` and tab show: every project, the one the window was opened in,
-# or the bookmark that many places on.
-_Shows = Literal["every", "opened", 1, -1]
+# What `g`, `p`, the arrows on the tabs and a tab's key show: every project, the
+# one the window was opened in, the tab after or before, or the tab at a place.
+_Tab = Literal["next", "before"] | int
+_Shows = Literal["every", "opened"] | _Tab
 
 
 # `old` is how many ended casts the history view holds.
@@ -87,28 +89,6 @@ def _taken_hint(view: CastView) -> str:
         f"taken over {labelled(view.hello)} · enter answers"
         f" · {LEAVES} and hands the prompts back"
     )
-
-
-# The contents tree. Its folds are the window's own, not the widget's: space
-# folds the line under the cursor through the app, and a folded line is drawn
-# as a leaf carrying what still happens under it.
-class Contents(Tree[str]):
-    ICON_NODE = "▸ "
-    ICON_NODE_EXPANDED = "▾ "
-    DEFAULT_CSS = """
-    Contents > .tree--guides,
-    Contents > .tree--guides-hover,
-    Contents > .tree--guides-selected { color: $panel; }
-    """
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("space", "app.fold", "fold", show=False),
-        Binding("enter", "app.open", "show alone", show=False),
-        Binding("j", "cursor_down", show=False),
-        Binding("k", "cursor_up", show=False),
-        Binding("h", "cursor_parent", show=False),
-        Binding("tab", "app.scope(1)", show=False),
-        Binding("shift+tab", "app.scope(-1)", show=False),
-    ]
 
 
 class _SetVigilsPaused(Protocol):
@@ -132,14 +112,20 @@ def _wall_clock() -> datetime:
     return datetime.now(UTC)
 
 
-# What the window reads that the daemon does not send it: the branch a tree is
-# on, its own config as it reads now, which is how long after it ended a cast
-# moves to the history view and what would not read, and the time.
+def _unmarked() -> bool | None:
+    return None
+
+
+# What the window reads that is no cast: the branch a tree is on, its own
+# config as it reads now, which is how long after it ended a cast moves to the
+# history view and what would not read, the time, and whether the daemon is
+# still replaying its casts, which is none for a daemon that marks no replay.
 @dataclass(frozen=True)
 class Outside:
     branch_of: Callable[[str], Awaitable[str | None]]
     history_after: Callable[[], Awaitable[tuple[timedelta, str]]]
     now: Callable[[], datetime] = _wall_clock
+    replaying: Callable[[], bool | None] = _unmarked
 
 
 # What a window is opened with: its project, the directory a ritual started
@@ -168,7 +154,8 @@ class Opened:
 # and how many of them run, and `seen_at` when that last changed. Until then
 # the contents are not drawn, so a daemon replaying its casts does not show
 # each of them come and end. It waits at most `_FIT_WAIT_SECONDS` from when the
-# fit was asked for.
+# fit was asked for. A replay the daemon marks is waited for to its end
+# instead, however long it takes and whatever pause it makes.
 @dataclass
 class _Scope:
     opened: Opened
@@ -203,10 +190,12 @@ class _Scope:
         self.to_fit = self.opened.fit
         self.fit_asked_at = monotonic()
 
-    def settled(self, casts: Casts) -> bool:
+    def settled(self, casts: Casts, *, replaying: bool | None) -> bool:
         views = casts.casts.values()
         if (seen := (len(views), sum(live(view) for view in views))) != self.seen:
             self.seen, self.seen_at = seen, monotonic()
+        if replaying is not None:
+            return not replaying
         at = monotonic()
         return (
             at - self.seen_at >= _SETTLE_SECONDS
@@ -283,7 +272,7 @@ class _View:
 # Where a waiting question shows: loud on top for the cast in view, and during
 # a takeover one line under the contents for the casts that ask elsewhere. The
 # taken cast's own question is in its output, and `answer` under it answers it.
-# `marks` is the bar of bookmarks above them, which says what asks in every
+# `marks` is the bar of tabs over the right page, which says what asks in every
 # project.
 @dataclass
 class _Asks:
@@ -332,8 +321,9 @@ class _Widgets:
 # ended alike as one line. `H`
 # turns it to the history view, the casts that ended long ago, by day. The
 # right page is the line under the cursor in full, and the output it is making.
-# A question waiting anywhere is the loud line on top. Above it is a bookmark
-# for each project with a live cast: tab turns to the next. The command line shows
+# A question waiting anywhere is the loud line on top. Over the right page is a
+# bar of tabs. Tab gives the keys to the next of contents, tabs and output; on
+# the tabs the arrows turn, and a tab's key turns from anywhere. The command line shows
 # only while it is being typed into. `s` marks a failed cast seen, which takes
 # the red off its line and the cast out of every count of fails. `v` pauses the
 # daemon's vigils, so that what runs can end before `vekna stop`, and the
@@ -379,6 +369,9 @@ class VeknaApp(App[None]):
         Binding("H", "history", "history"),
         Binding("g", "scope('every')", "every project"),
         Binding("p", "scope('opened')", "this project"),
+        Binding("ctrl+tab", "app.focus_previous", show=False),
+        *(Binding(str(at), f"scope({at})", show=False) for at in range(1, 10)),
+        Binding("grave_accent", "scope(0)", show=False),
         Binding("a", "command('a ')", "type an answer", show=False),
         Binding("escape", "close_command", show=False),
     ]
@@ -401,13 +394,13 @@ class VeknaApp(App[None]):
 
     @override
     def compose(self) -> ComposeResult:
-        yield self._w.ask.marks
         yield self._w.ask.here
         with Horizontal(id="body"):
             with Vertical(id="left"):
                 yield self._w.contents
                 yield self._w.ask.elsewhere
             with Vertical(id="page"):
+                yield self._w.ask.marks
                 yield self._w.head
                 yield self._w.log
                 yield self._w.ask.answer
@@ -480,14 +473,13 @@ class VeknaApp(App[None]):
     def action_scope(self, shows: _Shows) -> None:
         if self._locked():
             return
-        if isinstance(shows, int):
-            self._to_bookmark(shows)
-            return
         if shows == "opened":
             self._turn_to(self._scope.opened.project)
-            return
-        self._scope.show(every=True)
-        self.changed()
+        elif shows == "every":
+            self._scope.show(every=True)
+            self.changed()
+        else:
+            self._to_bookmark(shows)
 
     # On a project line, the window is on that project as if it had opened
     # there. On any other line enter does nothing.
@@ -566,16 +558,33 @@ class VeknaApp(App[None]):
                 return
         self.say("no cast is waiting on you")
 
-    # The window on the next bookmark's project, or the one before, with every
+    # The project the window shows, none while it shows every project.
+    def _shown(self) -> str | None:
+        return None if self._scope.every else self._scope.project
+
+    # The project the window opened in and the one it was last on keep a tab,
+    # so the window is always on one.
+    def _marks(self) -> list[Bookmark]:
+        return bookmarks(
+            casts=list(self._casts.casts.values()),
+            reading=self._view.reading,
+            now=self._outside.now(),
+            kept={self._scope.opened.project, self._scope.project},
+        )
+
+    # The window on a tab: every project, or a bookmark's project with every
     # line above its cast open and the cursor on that cast. The folds stay as
-    # the operator left them, so the tree is not fitted again.
-    def _to_bookmark(self, step: int) -> None:
-        reading = self._view.reading
-        casts = list(self._casts.casts.values())
-        if not (marks := bookmarks(casts, reading, self._outside.now())):
-            self.say(_NO_BOOKMARKS)
+    # the operator left them: no new fit.
+    def _to_bookmark(self, shows: _Tab) -> None:
+        tabs = [None, *self._marks()]
+        at = shows if isinstance(shows, int) else turned(tabs, self._shown(), shows)
+        if at >= len(tabs):
+            self.say(f"no tab on {at}")
             return
-        mark = turned(marks, None if self._scope.every else self._scope.project, step)
+        if (mark := tabs[at]) is None:
+            self.action_scope("every")
+            return
+        reading = self._view.reading
         reading.history = False
         reading.toggled -= mark.above
         self._turn_to(mark.project)
@@ -887,10 +896,16 @@ class VeknaApp(App[None]):
         mounted = self._w.contents.is_mounted
         if mounted and not self._view.dirty:
             self._w.log.keep_end()
-        settled = self._scope.settled(self._casts)
+        replaying = self._outside.replaying()
+        settled = self._scope.settled(self._casts, replaying=replaying)
         if not self._view.dirty or not mounted:
             return
         if self._scope.to_fit and not settled:
+            if replaying:
+                # On the right page: a line in the bottom row would take rows
+                # off the contents the tree is about to be fitted to.
+                held = len(self._casts.casts)
+                self._w.head.update(f"{_REPLAYING} · {held} so far")
             return
         self._view.dirty = False
         taken = self._taken()
@@ -899,17 +914,10 @@ class VeknaApp(App[None]):
         where = "all projects" if self._scope.every else named(self._scope.project)
         self._w.foot.scope.update(f"{counted(listed) or 'no casts'}  ({where})")
         reading = self._view.reading
-        marks = bookmarks(list(self._casts.casts.values()), reading, now)
-        # The bar takes a row off the tree, or gives one back, only once this
-        # paint is laid out.
-        grows = self._w.ask.marks.display - bool(marks)
-        shown = None if self._scope.every else self._scope.project
-        self._w.ask.marks.show(marks, shown)
+        self._w.ask.marks.show(self._marks(), self._shown())
         if self._scope.to_fit and listed and (rows := self._w.contents.size.height):
             self._scope.to_fit = False
-            reading.toggled = fitted(
-                casts=listed, reading=reading, now=now, rows=rows + grows
-            )
+            reading.toggled = fitted(casts=listed, reading=reading, now=now, rows=rows)
         old = sum(historic(view, reading, now) for view in listed)
         self._w.foot.hint.update(
             _hint(old, every=self._scope.every) if taken is None else _taken_hint(taken)

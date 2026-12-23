@@ -73,10 +73,19 @@ class CastGoodbye(BaseModel):
 
 
 # What a connection opens with is what it is. A cast says `CastHello`; anything
-# watching says this, and is sent the live casts and everything they do next. No
-# fields: a surface is not addressed, only fanned out to.
+# watching says this, and is sent the casts the daemon holds and everything
+# they do next. A surface is not addressed, only fanned out to. One that sets
+# `marks_replay` is sent a `ReplayMark` before the casts the daemon holds and
+# one after, so it can tell them from what casts do next.
 class SurfaceHello(BaseModel):
     kind: Literal["surface_hello"] = "surface_hello"
+    marks_replay: bool = False
+
+
+# Sent only to a surface that asked: one that predates it cannot read it.
+class ReplayMark(BaseModel):
+    kind: Literal["replay_mark"] = "replay_mark"
+    ended: bool
 
 
 # The daemon outlives every window on it, so ending it is a request of its own:
@@ -553,6 +562,7 @@ Request = (
     | DaemonVersion
     | CastAdmitted
     | VigilsState
+    | ReplayMark
 )
 
 
