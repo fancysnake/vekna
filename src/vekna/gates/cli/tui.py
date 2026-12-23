@@ -574,21 +574,24 @@ class VeknaApp(App[None]):
 
     # The window on a tab: every project, or a bookmark's project with every
     # line above its cast open and the cursor on that cast. The folds stay as
-    # the operator left them: no new fit.
+    # the operator left them: no new fit. A fit still waiting for the first
+    # draw stays pending.
     def _to_bookmark(self, shows: _Tab) -> None:
         tabs = [None, *self._marks()]
         at = shows if isinstance(shows, int) else turned(tabs, self._shown(), shows)
         if at >= len(tabs):
             self.say(f"no tab on {at}")
             return
+        to_fit = self._scope.to_fit
         if (mark := tabs[at]) is None:
             self.action_scope("every")
+            self._scope.to_fit = to_fit
             return
         reading = self._view.reading
         reading.history = False
         reading.toggled -= mark.above
         self._turn_to(mark.project)
-        self._scope.to_fit = False
+        self._scope.to_fit = to_fit
         self._repaint()
         if mark.key is not None:
             self._w.contents.call_after_refresh(self._move_to, mark.key)

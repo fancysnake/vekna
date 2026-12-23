@@ -1249,6 +1249,54 @@ class TestFitting:
         ]
 
     @staticmethod
+    async def test_a_tab_key_during_a_marked_replay_leaves_the_fit_for_its_end(
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr("vekna.gates.cli.tui._SETTLE_SECONDS", 0)
+        monkeypatch.setattr("vekna.gates.cli.tui._FIT_WAIT_SECONDS", 0)
+        hub = Hub()
+        _running(hub)
+        marks = [True]
+        app = _fitting(hub, lambda: marks[-1])
+
+        async with app.run_test(size=(100, 9)) as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("1")
+            await pilot.pause(_PAINTED)
+            during = _shape(app)
+            _ended(hub)
+            marks.append(False)
+            app.changed()
+            await _eventually(pilot, lambda: bool(_shape(app)))
+
+            lines = _shape(app)
+        assert during == []
+        assert lines == [
+            "proj (1 running)",
+            "ci_watch",
+            "▶ @now",
+            "✓ watch",
+            "▶ report",
+            "▸ finished",
+        ]
+
+    @staticmethod
+    async def test_the_all_projects_tab_keeps_the_folds_made_by_hand():
+        app = _fitting()
+
+        async with app.run_test(size=(100, 9)) as pilot:
+            await pilot.pause(_SETTLED)
+            await pilot.press("f")
+            await pilot.pause(_PAINTED)
+            folded = _shape(app)
+            await pilot.press("grave_accent")
+            await pilot.pause(_PAINTED)
+
+            lines = _shape(app)
+        assert folded == ["▸ proj (1 running)"]
+        assert lines == ["▸ proj ◆ (1 running)"]
+
+    @staticmethod
     async def test_a_daemon_that_never_goes_quiet_does_not_hold_the_tree_back(
         monkeypatch: pytest.MonkeyPatch,
     ):
