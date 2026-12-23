@@ -120,16 +120,13 @@ class TestBookmarks:
     @staticmethod
     def test_bookmarks_are_ordered_by_the_name_of_the_project():
         casts = [
-            cast_view("c1", project="/home/zeta/.git"),
-            cast_view("c2", project="/work/alpha/.git"),
+            cast_view("c1", project="/a/zeta/.git"),
+            cast_view("c2", project="/z/alpha/.git"),
         ]
 
         marks = bookmarks(casts=casts, reading=_READING, now=NOW)
 
-        assert [mark.project for mark in marks] == [
-            "/work/alpha/.git",
-            "/home/zeta/.git",
-        ]
+        assert [mark.project for mark in marks] == ["/z/alpha/.git", "/a/zeta/.git"]
 
     @staticmethod
     def test_projects_of_one_name_are_ordered_by_their_path():

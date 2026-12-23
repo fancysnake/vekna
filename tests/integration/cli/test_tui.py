@@ -2222,6 +2222,7 @@ class TestTakingOver:
         async with app.run_test() as pilot:
             await pilot.pause(_PAINTED)
             _to(app, "c:c1")
+            await _eventually(pilot, lambda: _cursor(app) == "c:c1")
             await _take(pilot)
             one = _text(app, "#elsewhere")
             hub.apply(_hello("c3", "sweep"))

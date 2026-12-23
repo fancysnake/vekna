@@ -35,6 +35,13 @@ when.
   your user config. It defaults to 200, the number the daemon kept before. The
   daemon reads it when it starts.
 
+### Changed
+
+- **A step's agent call holds one task of any size**, where the docs and
+  `ritual-scribe` said one bounded piece of work. A task has one goal and one
+  check the ritual runs. `ritual-scribe` teaches splitting a step where the
+  kind of work changes, not to make the task smaller.
+
 ### Fixed
 
 - **The window no longer draws the daemon's replay as it comes**: a daemon
@@ -44,6 +51,11 @@ when.
   and draws once, when the replay has ended. It reads the journal after that,
   which made the replay several times slower. A daemon from before this
   release marks nothing, and the window waits for it as before.
+- **A window on a daemon left up for days shows its casts at once.** The
+  daemon held every cast it had heard and sent a new window all of them, so
+  the window stayed empty or flashed one old cast after another as running.
+  The daemon now holds `[circle] kept_casts` ended casts and forgets the
+  oldest past that. It keeps a failure until you mark it seen.
 
 ## [3.3.0] - 2026-11-29
 

@@ -414,7 +414,7 @@ processes = 4         # casts running at once in this project; the nearest table
 total_processes = 8   # casts running at once, across every project; user config only
 coding = 2            # agent sessions at once, across every project; user config only
 vigil_processes = 7   # casts started by vigils at once; user config only
-kept_casts = 200      # ended casts the journal keeps; user config only
+kept_casts = 200      # ended casts the journal and the daemon keep; user config only
 ```
 
 `processes` counts every running cast of the project, whether `c` started it or
