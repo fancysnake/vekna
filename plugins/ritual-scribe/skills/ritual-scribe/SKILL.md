@@ -249,6 +249,22 @@ async def coding(
 - Every call offers the agent `ask_human`. Say so in the prompt — *"ask me
   rather than guessing when the call is mine to make"* — and it will.
 
+**One call, one task.** A task has one goal and one check the ritual runs
+when the agent stops. Size does not limit it: *"make this gate green"*,
+*"follow the plan in `PLAN.md`"* and a numbered list of named items are each
+one task. A prompt loses instructions when it mixes kinds of work (planning,
+building, reviewing, questions) or lists requests in no order.
+
+- Split a step where the kind of work changes, or where a check belongs
+  between two parts. Never split to make the task smaller: every new session
+  reads the repository again.
+- State the goal, the scope and what the ritual checks. The method is the
+  agent's.
+- Number the items of a list and name each one. A long list is the ritual's:
+  send a batch, then read what is left.
+- A task that outlives one context keeps its state on disk, in a plan file or
+  the git history, and the prompt names where.
+
 **Threads of agent memory.** `session` says whether this call resumes; `key`
 says *which thread*.
 

@@ -31,6 +31,13 @@ when.
   your user config. It defaults to 200, the number the daemon kept before. The
   daemon reads it when it starts.
 
+### Changed
+
+- **A step's agent call holds one task of any size**, where the docs and
+  `ritual-scribe` said one bounded piece of work. A task has one goal and one
+  check the ritual runs. `ritual-scribe` teaches splitting a step where the
+  kind of work changes, not to make the task smaller.
+
 ### Fixed
 
 - **A window on a daemon left up for days shows its casts at once.** The
