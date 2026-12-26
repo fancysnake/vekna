@@ -16,7 +16,7 @@ from vekna.folio.coding import (
     coding,
     register,
 )
-from vekna.folio.coding._mills import approval
+from vekna.folio.coding._mills import approval, approved
 from vekna.lexicon import (
     CODING_FOCUS,
     CodingFocusProtocol,
@@ -610,3 +610,18 @@ class TestResumedApproval:
                 _ritual_awaiting(lambda: approval("three steps")),
                 ledger=journalled(3, name="approval"),
             )
+
+
+class TestApprovedFeedback:
+    @staticmethod
+    def test_feedback_on_a_proposal_with_no_session_id_stops_the_cast():
+        focus = FakeFocus(text="three steps", session_id=None)
+        CODING_FOCUS.register(focus)
+
+        with pytest.raises(CodingSessionError, match=r"no session id.*'plan'"):
+            _cast(
+                _ritual_awaiting(lambda: approved("plan it", key="plan")),
+                stdin="drop the third step\n",
+            )
+
+        assert [call.prompt for call in focus.calls] == ["plan it"]

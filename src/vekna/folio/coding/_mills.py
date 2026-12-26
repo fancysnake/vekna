@@ -297,6 +297,14 @@ async def approved(
     if said == REJECT:
         msg = f"the operator rejected what thread {key!r} proposed"
         raise ApprovalRejectedError(msg)
+    # Feedback answers this proposal. Without an id the resumed call would land
+    # on a session that never saw it, or on an older one filed under the name.
+    if proposal.session_id is None:
+        msg = (
+            f"the focus reported no session id for what thread {key!r} proposed: "
+            "feedback cannot be sent to the session that wrote it"
+        )
+        raise CodingSessionError(msg)
     return await approved(said, key=key, opts=opts, session=Session.CONTINUE)
 
 
