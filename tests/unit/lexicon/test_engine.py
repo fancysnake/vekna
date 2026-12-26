@@ -37,6 +37,7 @@ from vekna.lexicon._mills.engine import (
     offer_prompt,
     prompt_runner,
     recovery_for,
+    reset_registry,
     run_cast,
 )
 from vekna.lexicon._pacts import Channel, RiteBegan, RiteEnded, RiteStreamed
@@ -749,6 +750,18 @@ class TestFocusSlot:
         with pytest.raises(FocusMissingError) as raised:
             slot.resolve()
         assert str(raised.value) == "no Focus registered for medium 'coding'"
+
+    @staticmethod
+    def test_a_new_slot_is_cleared_by_the_registry_reset():
+        slot = FocusSlot[str]("fresh")
+        slot.expect(hint="install it")
+        slot.register("the focus")
+
+        reset_registry()
+
+        with pytest.raises(FocusMissingError) as raised:
+            slot.resolve()
+        assert str(raised.value) == "no Focus registered for medium 'fresh'"
 
 
 class TestPrompts:
