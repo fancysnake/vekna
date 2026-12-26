@@ -7,17 +7,17 @@ jobs = 8
 # one on PATH. `jq` is what `release:bump` edits the plugin manifest with, and
 # what hk checks JSON with.
 actionlint = "1.7.12"
-hk = { version = "2.13.0", workflow = "release.yml" }
+hk = { version = "2.18.0", workflow = "release.yml" }
 jq = "1.8.2"
-markdownlint-cli2 = "0.24.2"
+markdownlint-cli2 = "0.25.0"
 node = "26"
-pipx = "1.18.19"
-"pipx:poetry" = "2.5.2"
-pkl = "0.33.1"
+pipx = "1.22.0"
+"pipx:poetry" = "2.5.3"
+pkl = "0.33.2"
 python = "3.11"
 # actionlint hands every `run:` script to shellcheck.
-shellcheck = "0.11.0"
-trivy = "0.76.2"
+shellcheck = "0.12.0"
+trivy = "0.77.0"
 
 [hooks]
 # `--mise` makes each git hook run `mise x -- hk`, so a commit finds black, ruff
