@@ -59,7 +59,7 @@ class TestAudit:
             "[projects.mine.circle]\nprocesses = 2\nworktrees = 9\n"
             '[projects.gone]\npath = "/no/such/checkout"\n'
             f'[projects.bare]\npath = "{repo.parent}"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
         project = repo / ".vekna.toml"
         project.write_text(
@@ -118,7 +118,7 @@ class TestAudit:
         user.write_text(
             '[vigil.prwatch]\nevery = 3600\nritual = "heal"\n'
             '[vigil.tidy]\nevery = 60\nritual = "tidy"\ncron = "*"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
         project = repo / ".vekna.toml"
         project.write_text(
@@ -187,13 +187,13 @@ class TestAudit:
         user.write_text(
             '[rituals]\nmodules = { t = "vekna_test_audit_tome" }\n'
             "[defaults.elsewhere]\nkey = 1\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
         project = repo / ".vekna.toml"
         project.write_text(
             '[defaults."t:echo"]\nsaid = "hi"\nloud = true\n'
             "[defaults.ghost]\nkey = 1\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         code, said = _audit()
@@ -292,7 +292,7 @@ class TestAudit:
         project.write_text(
             '[rituals]\nfiles = ["one.py", "two.py"]\n'
             'modules = ["vekna_no_such_tome"]\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         code, said = _audit()

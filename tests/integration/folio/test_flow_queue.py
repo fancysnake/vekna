@@ -163,25 +163,23 @@ def _replayed(*rites: tuple[str, str, JsonValue]) -> Ledger:
     )
     events: list[WireMessage] = []
     for rite_id, name, result in rites:
-        events.extend(
-            (
-                RiteStarted(
-                    cast_id="c0",
-                    rite_id=rite_id,
-                    parent_id="r1",
-                    name=name,
-                    category="medium",
-                    started_at=_WHEN,
-                ),
-                RiteFinished(
-                    cast_id="c0",
-                    rite_id=rite_id,
-                    status="ok",
-                    result=result,
-                    finished_at=_WHEN,
-                ),
-            )
-        )
+        events.extend((
+            RiteStarted(
+                cast_id="c0",
+                rite_id=rite_id,
+                parent_id="r1",
+                name=name,
+                category="medium",
+                started_at=_WHEN,
+            ),
+            RiteFinished(
+                cast_id="c0",
+                rite_id=rite_id,
+                status="ok",
+                result=result,
+                finished_at=_WHEN,
+            ),
+        ))
     return Ledger.from_resumption(
         Resumption(record=RunRecord(hello=hello), events=events)
     )

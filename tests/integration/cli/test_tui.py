@@ -346,10 +346,10 @@ class TestContents:
             output = "\n".join(app.query_one("#log", Log).lines)
         assert lines[3] == "      …"
         assert lines[4].rsplit("  ", 1)[0] == "      ▶ coding"
-        assert [line.rsplit("  ", 1)[0] for line in head[2:]] == [
-            "▶ watch",
-            "  ▶ coding",
-        ]
+        assert (
+            [line.rsplit("  ", 1)[0] for line in head[2:]]
+            == ["▶ watch", "  ▶ coding"]
+        )
         assert head[1] == "main · /proj"
         assert output == "[red] check"
 
@@ -368,11 +368,10 @@ class TestContents:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert [line.rsplit("  ", 1)[0] for line in lines[3:]] == [
-            "      ▶ watch",
-            "        ▶ coding",
-            "      ▶ shell",
-        ]
+        assert (
+            [line.rsplit("  ", 1)[0] for line in lines[3:]]
+            == ["      ▶ watch", "        ▶ coding", "      ▶ shell"]
+        )
 
     @staticmethod
     async def test_a_cast_that_ended_still_asking_says_so():
@@ -1074,9 +1073,8 @@ def _fitting(
         await asyncio.sleep(0)
         return "main"
 
-    async def mark(_: CastSeen) -> str | None:
+    async def mark(_: CastSeen) -> None:
         await asyncio.sleep(0)
-        return None
 
     async def history_after() -> tuple[timedelta, str]:
         await asyncio.sleep(0)
@@ -1574,10 +1572,10 @@ class TestFolding:
 
             again = _contents(app)
         assert [line.strip().split("  ")[0] for line in brief[3:]] == ["…", "▶ repair"]
-        assert [line.strip().split("  ")[0] for line in whole[3:]] == [
-            "✓ watch",
-            "▶ repair",
-        ]
+        assert (
+            [line.strip().split("  ")[0] for line in whole[3:]]
+            == ["✓ watch", "▶ repair"]
+        )
         assert [line.strip().split("  ")[0] for line in again[3:]] == ["…", "▶ repair"]
 
     @staticmethod
@@ -1602,10 +1600,10 @@ class TestFolding:
 
             unfolded = _contents(app)
         assert [line.strip().split("  ")[0] for line in folded[3:]] == ["▸ ▶ watch"]
-        assert [line.strip().split("  ")[0] for line in unfolded[3:]] == [
-            "▶ watch",
-            "▶ coding",
-        ]
+        assert (
+            [line.strip().split("  ")[0] for line in unfolded[3:]]
+            == ["▶ watch", "▶ coding"]
+        )
 
     @staticmethod
     async def test_space_on_a_failed_cast_opens_its_rites():

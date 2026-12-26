@@ -64,7 +64,7 @@ class TestUserScope:
             '[rituals]\nmodules = { t = "vekna_test_user_tome" }\n'
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.defaults."t:echo"]\nsaid = "hello"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert main(["echo"]) == 0
@@ -85,7 +85,7 @@ class TestUserScope:
         user.write_text(
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.rituals]\nmodules = { t = "vekna_test_user_tome" }\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert main(["echo", "--said", "here"]) == 0
@@ -101,13 +101,13 @@ class TestUserScope:
         (repo / ".vekna.toml").write_text(
             '[rituals]\nmodules = { t = "vekna_test_user_tome" }\n'
             '[defaults."t:strict"]\nlevel = 1\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
         user.write_text(
             '[defaults."t:strict"]\nlevel = 3\n'
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.defaults."t:strict"]\nlevel = 7\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert rituals_show("strict") == 0
@@ -124,7 +124,7 @@ class TestUserScope:
             '[rituals]\nmodules = { t = "vekna_test_user_tome" }\n'
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.defaults."t:strict"]\nlevel = "high"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert main(["echo", "--said", "fine"]) == 0
@@ -139,7 +139,7 @@ class TestUserScope:
         user.write_text(
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.rituals]\nfiles = ["rituals.py"]\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert main(["echo"]) == _USAGE_EXIT
@@ -189,7 +189,7 @@ class TestConfigTable:
             f'[projects.mine]\npath = "{repo}"\n'
             '[projects.mine.cabinet]\ngate = "mine"\n'
             '[projects.mine.cabinet.agent]\neffort = "high"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert config_table("cabinet") == ConfigTable(

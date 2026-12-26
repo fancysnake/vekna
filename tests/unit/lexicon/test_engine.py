@@ -310,9 +310,10 @@ class TestFailedRiteIsJournaled:
     def test_a_step_that_raises_still_closes_its_rite(cls):
         finished = cls._finished(cls._cast(detonate))
 
-        assert [(e.rite_id, e.status, e.error) for e in finished] == [
-            ("r1", "error", "BoomError")
-        ]
+        assert (
+            [(e.rite_id, e.status, e.error) for e in finished]
+            == [("r1", "error", "BoomError")]
+        )
 
     @classmethod
     def test_a_medium_that_raises_is_not_journaled_as_success(cls):
@@ -320,10 +321,10 @@ class TestFailedRiteIsJournaled:
 
         # The medium closes first, then the step it brought down with it, which
         # alone says what was raised.
-        assert [(e.rite_id, e.status, e.error) for e in finished] == [
-            ("r2", "error", None),
-            ("r1", "error", "BoomError"),
-        ]
+        assert (
+            [(e.rite_id, e.status, e.error) for e in finished]
+            == [("r2", "error", None), ("r1", "error", "BoomError")]
+        )
 
     @classmethod
     def test_renderer_marks_a_failed_rite(cls):

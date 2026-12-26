@@ -140,12 +140,10 @@ class TestCompendium:
     # package hands the same object over once per module that names it.
     @staticmethod
     def test_the_same_ritual_reached_twice_registers_once():
-        compendium = Compendium(
-            [
-                _shelf(alpha, origin="rituals.first"),
-                _shelf(alpha, origin="rituals.second"),
-            ]
-        )
+        compendium = Compendium([
+            _shelf(alpha, origin="rituals.first"),
+            _shelf(alpha, origin="rituals.second"),
+        ])
 
         assert compendium.names() == ["alpha"]
 
@@ -206,24 +204,20 @@ class TestNamespaces:
 
     @staticmethod
     def test_a_bare_name_offered_by_one_tome_resolves_to_it():
-        compendium = Compendium(
-            [
-                _shelf(beta),
-                _shelf(alpha, namespace="tome"),
-                _shelf(same_name_as_beta, namespace="other"),
-            ]
-        )
+        compendium = Compendium([
+            _shelf(beta),
+            _shelf(alpha, namespace="tome"),
+            _shelf(same_name_as_beta, namespace="other"),
+        ])
 
         assert compendium.ritual("alpha").name == "tome:alpha"
 
     @staticmethod
     def test_a_bare_name_offered_by_two_tomes_names_both():
-        compendium = Compendium(
-            [
-                _shelf(alpha, namespace="acme"),
-                _shelf(same_name_as_alpha, namespace="cabinet"),
-            ]
-        )
+        compendium = Compendium([
+            _shelf(alpha, namespace="acme"),
+            _shelf(same_name_as_alpha, namespace="cabinet"),
+        ])
 
         with pytest.raises(RitualDefinitionError) as raised:
             compendium.ritual("alpha")
@@ -244,13 +238,11 @@ class TestNamespaces:
 
     @staticmethod
     def test_the_projects_own_list_first_then_each_tome():
-        compendium = Compendium(
-            [
-                _shelf(alpha, namespace="zeta"),
-                _shelf(beta, namespace="acme"),
-                _shelf(same_name_as_alpha),
-            ]
-        )
+        compendium = Compendium([
+            _shelf(alpha, namespace="zeta"),
+            _shelf(beta, namespace="acme"),
+            _shelf(same_name_as_alpha),
+        ])
 
         assert compendium.names() == ["alpha", "acme:beta", "zeta:alpha"]
 

@@ -105,10 +105,10 @@ class TestRecording:
         journal.record(CastQueued(cast_id="second"))
         journal.record(CastQueued(cast_id="first"))
 
-        assert [record.hello.cast_id for record in journal.queued()] == [
-            "first",
-            "second",
-        ]
+        assert (
+            [record.hello.cast_id for record in journal.queued()]
+            == ["first", "second"]
+        )
 
     @staticmethod
     def test_what_has_no_end_recorded_is_listed_as_running(tmp_path: Path):
