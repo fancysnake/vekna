@@ -53,6 +53,7 @@ from vekna.wire import (
     DecideRequested,
     EnqueueRefused,
     EnqueueRequested,
+    ReplayMark,
     RiteDelta,
     RiteFinished,
     RiteStarted,
@@ -285,6 +286,33 @@ class TestTheView:
             keys.press("q")
 
             assert await peer == 0
+
+    # The line view never asks for marks; one that arrives anyway is not a cast
+    # and not an error, and what follows it is still painted.
+    @staticmethod
+    async def test_a_replay_mark_it_did_not_ask_for_is_passed_over(socket_path: Path):
+        keys = _Keys()
+
+        async def marking(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
+            with contextlib.suppress(OSError):
+                await reader.readline()
+                writer.write(encode_frame(ReplayMark(ended=False)))
+                writer.write(encode_frame(_hello()))
+                writer.write(encode_frame(ReplayMark(ended=True)))
+                await writer.drain()
+                await reader.read()
+            writer.close()
+
+        server = await asyncio.start_unix_server(
+            versioned(marking), path=str(socket_path)
+        )
+        peer = asyncio.create_task(window(screen=keys))
+        await _eventually(lambda: keys.painted("fix_demo"))
+
+        keys.press("q")
+
+        assert await peer == 0
+        server.close()
 
     @staticmethod
     async def test_an_empty_daemon_says_it_is_empty(socket_path: Path):

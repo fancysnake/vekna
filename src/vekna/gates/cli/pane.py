@@ -1,8 +1,10 @@
 from collections.abc import Sequence
+from typing import ClassVar
 
 from rich.text import Text
+from textual.binding import Binding, BindingType
 from textual.geometry import Size
-from textual.widgets import Log, Static
+from textual.widgets import Log, Static, Tree
 from typing_extensions import override
 
 from vekna.pacts.casts import Bookmark
@@ -10,18 +12,43 @@ from vekna.pacts.casts import Bookmark
 from .page import ribbons
 
 
-# The bar of bookmarks on the top line, hidden while there is none. One wider
-# than the window is cut, never scrolled.
-class Ribbons(Static):
+# The contents tree. Its folds are the window's own, not the widget's: space
+# folds the line under the cursor through the app, and a folded line is drawn
+# as a leaf carrying what still happens under it.
+class Contents(Tree[str]):
+    ICON_NODE = "▸ "
+    ICON_NODE_EXPANDED = "▾ "
+    DEFAULT_CSS = """
+    Contents > .tree--guides,
+    Contents > .tree--guides-hover,
+    Contents > .tree--guides-selected { color: $panel; }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("space", "app.fold", "fold", show=False),
+        Binding("enter", "app.open", "show alone", show=False),
+        Binding("j", "cursor_down", show=False),
+        Binding("k", "cursor_up", show=False),
+        Binding("h", "cursor_parent", show=False),
+    ]
+
+
+# The bar of tabs over the right page, with a rule under it that is lit while
+# the bar has the keys: the arrows then turn to the tab beside. One wider than
+# the page is cut, never scrolled.
+class Ribbons(Static, can_focus=True):
     DEFAULT_CSS = """
     Ribbons {
-        display: none; height: 1; padding: 0 1;
+        height: 2; border-bottom: solid $panel;
         text-wrap: nowrap; text-overflow: ellipsis;
     }
+    Ribbons:focus { border-bottom: heavy $primary; }
     """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("right,l", "app.scope('next')", show=False),
+        Binding("left,h", "app.scope('before')", show=False),
+    ]
 
     def show(self, marks: Sequence[Bookmark], on: str | None) -> None:
-        self.display = bool(marks)
         self.update(ribbons(marks, on))
 
 
@@ -34,10 +61,16 @@ class Ribbons(Static):
 # left on when it last followed; reaching the end starts it again. It keeps
 # following when the page above it grows and pushes the end further down.
 # `page` names what is shown: another page follows from its end again.
+# While it has the keys its ground is lit, and `j` and `k` scroll it.
 class Output(Log):
     DEFAULT_CSS = """
     Output { overflow-x: hidden; }
+    Output:focus { background: $boost; }
     """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("j", "scroll_down", show=False),
+        Binding("k", "scroll_up", show=False),
+    ]
 
     _said: tuple[str, ...] = ()
     _drawn: tuple[tuple[str, ...], int] | None = None

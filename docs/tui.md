@@ -25,6 +25,12 @@ ci_watch cast on the right](assets/tui-overview.svg)
 The left page is the contents: project, ritual, the ritual's casts newest
 first, and their rites. The right page is the line under the cursor in full,
 with its output below. The output follows the newest line until you scroll up.
+
+`tab` gives the keys to the next of the contents, the tabs and the output, and
+`shift+tab` or `ctrl+tab` to the one before. The tabs and the output are lit
+while they have the keys. On the tabs, `←` and `→` turn to the tab beside, and
+both wrap round. On the output, `j`, `k` and the arrows scroll.
+
 The branch of a project is read off git every few seconds, because a cast can
 switch it.
 
@@ -143,8 +149,9 @@ folded, `f` opens them all again.
 
 The window folds the tree once to fit its height, so that the tree needs no
 scrolling. It does this when it opens, once the daemon has replayed its casts,
-and each time `g` or `p` changes what it shows. It keeps as much as fits, in
-this order:
+and each time `g` or `p` changes what it shows. Until the replay has ended the
+window draws no cast: the right page says how many it has so far. It keeps as
+much as fits, in this order:
 
 1. Every running cast open to its whole rite tree.
 2. `finished` folded.
@@ -245,24 +252,28 @@ in.
 
 ## Move between the projects that run
 
-A bar on the top line holds one bookmark for each project with a cast that
-runs, is queued, asks, or failed and is not marked seen:
+A bar of tabs over the right page says which project the window is on:
 
 ```text
-tab  blog write_tests (1 running)  shop (2 running, 1 waiting)
+ ` all │ 1 blog write_tests ▶1 │ 2 shop ▶2 ⏸1
 ```
 
+The first tab is every project. After it comes one tab for each project with a
+cast that runs, is queued, asks, or failed and is not marked seen. The project
+the window opened in and the project it was last on keep a tab with no such
+cast, so the window is always on a tab. That tab is filled. The tabs are in the
+order of the project names.
+
 A project with one such cast names the ritual of that cast. A project with
-several shows the project alone. Each bookmark counts its casts in the words a
-folded line uses. The bookmarks are in the order of the project names, and the
-one of the project the window is on is highlighted.
+several shows the project alone. Each tab counts its casts behind the glyph a
+cast line has: `▶` runs, `…` is queued, `⏸` asks, `✗` failed.
 
-`tab` turns the window to the next bookmark, and `shift+tab` to the one
-before. Both wrap round. The window then shows that project alone, as enter on
-its project line does. On a bookmark of one cast, the window also opens the
-lines above that cast and puts the cursor on it. Your other folds stay as you
-left them.
+The key on a tab turns the window to it from any pane: `` ` `` for every
+project, `1` to `9` for the first nine projects. The window then shows that
+project alone, as enter on its project line does. On a tab of one cast, the
+window also opens the lines above that cast and puts the cursor on it. Your
+other folds stay as you left them.
 
-A bookmark goes when its project has no such cast left. Mark a failed cast
-seen with `s` and it no longer holds one. With no bookmark the bar is hidden.
-A bar wider than the window is cut and ends in `…`.
+A project leaves the bar when it has no such cast left and the window is not on
+it. Mark a failed cast seen with `s` and its tab no longer counts it.
+A bar wider than the right page is cut and ends in `…`.
