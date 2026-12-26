@@ -203,8 +203,9 @@ def _circle(
     *,
     alive: _Alive | None = None,
     records: dict[str, RunRecord] | None = None,
+    kept: int | None = None,
 ) -> tuple[Circle, Hub, _Spawn]:
-    hub, spawn = Hub(), _Spawn()
+    hub, spawn = Hub(kept=kept), _Spawn()
     alive = alive or _Alive()
     behind = LeftBehind(casts=hub, spawned=alive.left, alive=alive)
     leasing = Leasing(left=behind, spawn=spawn, trees=trees or _Trees(), limits=limits)
@@ -778,6 +779,20 @@ class TestBlockedTrees:
         assert caplog.record_tuples == [
             ("vekna.mills.circle", logging.INFO, "altar readied /pool/1")
         ]
+
+    @staticmethod
+    async def test_freeing_a_tree_forgets_old_casts_without_breaking_the_walk():
+        circle, hub, _ = _circle(_Limits(), _Trees("/pool/1"), kept=1)
+        _left_blocked(hub, "old", "/pool/1")
+        hub.apply(_hello("new"))
+        hub.apply(CastGoodbye(cast_id="new", status="ok"))
+
+        tended = await circle.tend(
+            AltarRequested(project_root="/proj", init=True), project="/proj/.git"
+        )
+
+        assert tended == [ParkedTree(path="/pool/1")]
+        assert list(hub.casts) == ["new"]
 
     @staticmethod
     async def test_a_tree_the_altar_removes_frees_the_cast_that_left_it_blocked(

@@ -330,7 +330,9 @@ says when the value changed.
 | `space` | on a cast, open its whole rite tree or close it; elsewhere, fold the line or open it again |
 | `f` | fold every line that holds casts, or open them all again |
 | `w` | the next line that asks, a fold included |
-| `tab` / `shift+tab` | the next bookmark in the top bar, or the one before: the project it names, alone, with the cursor on its cast |
+| `tab` / `shift+tab` or `ctrl+tab` | the keys go to the next of the contents, the tabs and the output, or to the one before |
+| `←` / `→` on the tabs | the tab beside: every project, or the project it names, alone, with the cursor on its cast |
+| `` ` `` / `1` … `9` | the tab of every project, or the project tab with that number, from any pane |
 | `j` / `k` / `h` | down, up, to the line above in the tree |
 | `c` | start a ritual here: `c <ritual> [--flag value …]` |
 | `t` | take over the running cast under the cursor, or the first one that asks under a fold |
@@ -412,7 +414,7 @@ processes = 4         # casts running at once in this project; the nearest table
 total_processes = 8   # casts running at once, across every project; user config only
 coding = 2            # agent sessions at once, across every project; user config only
 vigil_processes = 7   # casts started by vigils at once; user config only
-kept_casts = 200      # ended casts the journal keeps; user config only
+kept_casts = 200      # ended casts the journal and the daemon keep; user config only
 ```
 
 `processes` counts every running cast of the project, whether `c` started it or

@@ -18,11 +18,15 @@ when.
   returns the answer, `reject` raises `ApprovalRejectedError`, and any other
   reply goes back to the agent in the same session, whose next answer is asked
   about.
-- **Bookmarks in the window**: a bar on the top line holds one bookmark for
-  each project with a cast that runs, is queued, asks, or failed and is not
-  marked seen. `tab` turns the window to the next one and `shift+tab` to the
-  one before, and both wrap round. A project with one such cast puts the
-  cursor on that cast. Each bookmark counts its casts as a folded line does.
+- **Tabs in the window**: a bar over the right page holds a tab for every
+  project together, and one for each project with a cast that runs, is queued,
+  asks, or failed and is not marked seen. The project the window opened in and
+  the one it is on always have a tab. Each tab counts its casts behind the
+  glyph a cast line has. `` ` `` and `1` to `9` turn to a tab; a project with
+  one such cast puts the cursor on that cast.
+- **`tab` moves between the panes of the window**: the contents, the tabs and
+  the output, and `shift+tab` or `ctrl+tab` goes back. On the tabs the arrows
+  turn to the tab beside. On the output `j` and `k` scroll.
 - **`C` in the window casts a ritual again**: on a cast, the command line opens
   with its ritual and the flags it was cast with; on a ritual, with the flags
   of its newest cast. Enter casts, and the line can be edited first. A cast of
@@ -35,6 +39,28 @@ when.
 - **`[circle] kept_casts`** sets how many ended casts the journal keeps, in
   your user config. It defaults to 200, the number the daemon kept before. The
   daemon reads it when it starts.
+
+### Changed
+
+- **A step's agent call holds one task of any size**, where the docs and
+  `ritual-scribe` said one bounded piece of work. A task has one goal and one
+  check the ritual runs. `ritual-scribe` teaches splitting a step where the
+  kind of work changes, not to make the task smaller.
+
+### Fixed
+
+- **The window no longer draws the daemon's replay as it comes**: a daemon
+  that holds many casts takes seconds to replay them, and the window drew each
+  one start and end, with tabs that came and went. The daemon now marks where
+  its replay begins and ends. The window says how many casts it has so far,
+  and draws once, when the replay has ended. It reads the journal after that,
+  which made the replay several times slower. A daemon from before this
+  release marks nothing, and the window waits for it as before.
+- **A window on a daemon left up for days shows its casts at once.** The
+  daemon held every cast it had heard and sent a new window all of them, so
+  the window stayed empty or flashed one old cast after another as running.
+  The daemon now holds `[circle] kept_casts` ended casts and forgets the
+  oldest past that. It keeps a failure until you mark it seen.
 
 ## [3.3.0] - 2026-11-29
 

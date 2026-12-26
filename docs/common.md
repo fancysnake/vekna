@@ -265,7 +265,8 @@ edge, in `lexicon/_links/daemon.py` — the only place the two vocabularies meet
 | `CodingSlotRequested` / `CodingSlotGranted` / `CodingSlotReleased` | both | the account's coding limit: a cast asks before each agent session, the daemon grants in order, the cast releases when the session ends. Not journaled |
 | `LockAcquireRequested` / `LockGranted` / `LockDenied` | both | colon-hierarchical keys |
 | `LockReleased` | cast → daemon | tied to release token |
-| `SurfaceHello` | surface → daemon | opens a view; replayed every live cast |
+| `SurfaceHello` | surface → daemon | opens a view; replayed every cast the daemon holds. `marks_replay` asks for the marks below |
+| `ReplayMark` | daemon → surface | only to a surface that asked: one with `ended` false before the replay, one with `ended` true after it |
 | `StopRequested` | surface → daemon | `vekna stop`; ends the daemon |
 | `VersionRequested` / `DaemonVersion` | any ↔ daemon | the daemon's package version, asked on a connection of its own before a surface, a cast or an altar opens. A daemon that predates it hangs up without an answer |
 | `AdmissionRequested` / `CastAdmitted` | cast ↔ daemon | a cast typed by hand asks, on a connection of its own before its first step, whether the project and the machine have a free slot. Refused as `CastRefused`, and the cast does not start. A daemon that predates it hangs up without an answer, and the cast runs. A spawned cast does not ask |

@@ -62,12 +62,14 @@ class SocketPathError(Exception):
     pass
 
 
-Action = Literal["applied", "attached", "detached", "dropped"]
+Action = Literal["applied", "attached", "detached", "dropped", "forgotten"]
 
 
-# What the daemon did with one message. Emitted for every message, whether or
-# not anything came of it: the whole point of --debug is that "the event never
-# arrived" and "the handler ignored it" stop looking the same.
+# What the daemon did with one message, or on its own account: a cast it
+# forgets is named by its last message kind, though it sent nothing, and the
+# reason says why. Emitted for every message, whether or not anything came of
+# it: the whole point of --debug is that "the event never arrived" and "the
+# handler ignored it" stop looking the same.
 @dataclass(frozen=True, kw_only=True)
 class Routed:
     kind: str

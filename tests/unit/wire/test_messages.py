@@ -9,6 +9,7 @@ from vekna.wire import (
     DecideRequested,
     DecideResolved,
     LockGranted,
+    ReplayMark,
     RiteStarted,
     SurfaceHello,
     decode_frame,
@@ -95,6 +96,18 @@ class TestDiscriminator:
         restored = decode_frame(encode_frame(SurfaceHello()))
 
         assert isinstance(restored, SurfaceHello)
+
+    @staticmethod
+    def test_a_surface_hello_asks_for_no_replay_marks_unless_told():
+        restored = decode_frame(b'{"kind": "surface_hello"}')
+
+        assert restored == SurfaceHello(marks_replay=False)
+
+    @staticmethod
+    def test_a_replay_mark_says_whether_the_replay_ended():
+        restored = decode_frame(encode_frame(ReplayMark(ended=True)))
+
+        assert restored == ReplayMark(ended=True)
 
     @staticmethod
     def test_lock_granted_carries_token():

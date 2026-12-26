@@ -1,6 +1,6 @@
 ---
 head_title: "vekna — run coding agents as Python rituals"
-description: "vekna runs coding agents such as Claude Code inside Python rituals: you write the loop, branches and stopping condition; the agent gets one bounded task per step."
+description: "vekna runs coding agents such as Claude Code inside Python rituals: you write the loop, branches and stopping condition; the agent gets one whole task per step."
 ---
 
 # vekna
@@ -12,7 +12,9 @@ permissively *within* a step; determinism lives at the step boundaries.
 An agent left to plan its own work is impressive right up to the point where it
 decides the failing test was the problem. A ritual is the other arrangement:
 you write the loop, the branches and the stopping condition yourself, and hand
-the agent one bounded piece of work at a time.
+the agent one task at a time. A task has one goal and one check that the
+ritual runs when the agent stops. It has no size limit: a one-line fix is a
+task, and so is a plan file followed to its end.
 
 ![The vekna window: casts by ritual on the left, a pr_fix cast waiting on a
 push decision on the right](assets/tui.svg)

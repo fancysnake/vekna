@@ -197,8 +197,9 @@ whole value. A review step wants `new`: an agent that helped write the code is
 not a reviewer of it, and sharing silently makes that step worthless while
 looking like it ran.
 
-The default is `new` because a step is a task boundary, and carrying context
-across one by default contradicts what the boundary is for.
+The default is `new` because one session holds one task, and a step usually
+starts a new one. Two calls that work the same task, a fix and its retry,
+share a key.
 
 Give a loop its own key. An unkeyed `continue` means whichever agent call ran
 last, which is the same thing while a ritual has one, and stops being the same
