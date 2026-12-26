@@ -363,6 +363,8 @@ class Hub(CastBoard, Routes):
             self._on_journal(message)
         except OSError as error:
             self._drop(message, reason=f"not journaled: {error}")
+            if isinstance(message, CastGoodbye):
+                self._casts[message.cast_id].unjournaled = True
 
     # The same rule one layer over: a viewer that has gone is the daemon's
     # problem, and the cast writing when it went must not be the one that pays.

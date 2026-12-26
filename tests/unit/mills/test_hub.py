@@ -404,9 +404,10 @@ class TestFanOut:
 
         assert healthy.sent == [_hello(), _started()]
         assert gone.tried == [_hello()]
-        assert [line.reason for line in seen if line.reason is not None] == [
-            "surface gone: [Errno 32] Broken pipe"
-        ]
+        assert (
+            [line.reason for line in seen if line.reason is not None]
+            == ["surface gone: [Errno 32] Broken pipe"]
+        )
         assert seen[-1].action == "applied"
 
     @staticmethod
@@ -554,12 +555,10 @@ class TestLateSurface:
 
         hub.attach_surface(surface)
 
-        assert [message.kind for message in surface.sent] == [
-            "cast_hello",
-            "grimoire_begin",
-            "rite_started",
-            "grimoire_end",
-        ]
+        assert (
+            [message.kind for message in surface.sent]
+            == ["cast_hello", "grimoire_begin", "rite_started", "grimoire_end"]
+        )
 
     @staticmethod
     @pytest.mark.parametrize("status", ["ok", "error", "disconnected"])
@@ -600,10 +599,10 @@ class TestGrimoireBrackets:
         hub.apply(GrimoireBegin(cast_id="c1"))
         hub.apply(GrimoireEnd(cast_id="c1"))
 
-        assert [message.kind for message in surface.sent] == [
-            "grimoire_begin",
-            "grimoire_end",
-        ]
+        assert (
+            [message.kind for message in surface.sent]
+            == ["grimoire_begin", "grimoire_end"]
+        )
 
 
 class TestQueued:
@@ -713,9 +712,9 @@ class TestAwaiting:
 
         hub.apply(EnqueueRequested(cast_id="c1", request_id="q1", hello=_hello("c2")))
 
-        assert (seen[-1].action, seen[-1].reason) == (
-            "dropped",
-            "the queue is the circle's",
+        assert (
+            (seen[-1].action, seen[-1].reason)
+            == ("dropped", "the queue is the circle's")
         )
         assert "c2" not in hub.casts
 
@@ -764,9 +763,9 @@ class TestTreeBlocked:
 
         hub.apply(TreeFreed(cast_id="c1", path="/pool/2"))
 
-        assert (seen[-1].action, seen[-1].reason) == (
-            "dropped",
-            "the cast left no such tree blocked",
+        assert (
+            (seen[-1].action, seen[-1].reason)
+            == ("dropped", "the cast left no such tree blocked")
         )
         assert hub.casts["c1"].blocked is not None
 
@@ -1352,6 +1351,33 @@ class TestForgetting:
         _ended_casts(hub, "c2", "c3")
 
         assert list(hub.casts) == ["c1", "c3"]
+
+    @staticmethod
+    def test_a_cast_whose_goodbye_was_not_journaled_stays():
+        def full_disk(message: CastMessage) -> None:
+            if message == CastGoodbye(cast_id="c1", status="ok"):
+                raise OSError(28, "No space left on device")
+
+        hub = Hub(on_journal=full_disk, kept=1)
+
+        _ended_casts(hub, "c1", "c2", "c3")
+
+        assert list(hub.casts) == ["c1", "c3"]
+
+    @staticmethod
+    def test_a_cast_that_says_hello_again_and_ends_journaled_is_forgotten():
+        failing = iter([True])
+
+        def full_disk(message: CastMessage) -> None:
+            if isinstance(message, CastGoodbye) and next(failing, False):
+                raise OSError(28, "No space left on device")
+
+        hub = Hub(on_journal=full_disk, kept=1)
+        _ended_casts(hub, "c1")
+
+        _ended_casts(hub, "c1", "c2")
+
+        assert list(hub.casts) == ["c2"]
 
     @staticmethod
     def test_a_hub_told_no_number_keeps_every_cast():

@@ -103,6 +103,9 @@ class CastView:
     on_children: dict[str, AwaitRequested] = field(default_factory=dict)
     # The pooled tree it left unparkable, if it did.
     blocked: TreeBlocked | None = None
+    # Its goodbye did not reach the journal, so the run record may still say
+    # `running` and this view alone knows the cast ended.
+    unjournaled: bool = False
 
     @property
     def detail(self) -> str | None:
@@ -122,11 +125,16 @@ class CastView:
 
     # An ended cast the daemon may drop: a failure not yet marked seen stays,
     # because only the daemon holds the mark, and so does a cast that left a
-    # tree blocked, to be told the tree is free.
+    # tree blocked, to be told the tree is free. One whose goodbye the journal
+    # lost stays until the daemon stops: a cast that awaits it later reads the
+    # ending here.
     @property
     def forgettable(self) -> bool:
         return (
-            self.ended is not None and not self.unseen_failure and self.blocked is None
+            self.ended is not None
+            and not self.unseen_failure
+            and self.blocked is None
+            and not self.unjournaled
         )
 
     # The last time the journal puts on the cast: nothing else in it is dated.

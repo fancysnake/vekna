@@ -105,10 +105,10 @@ class TestRecording:
         journal.record(CastQueued(cast_id="second"))
         journal.record(CastQueued(cast_id="first"))
 
-        assert [record.hello.cast_id for record in journal.queued()] == [
-            "first",
-            "second",
-        ]
+        assert (
+            [record.hello.cast_id for record in journal.queued()]
+            == ["first", "second"]
+        )
 
     @staticmethod
     def test_what_has_no_end_recorded_is_listed_as_running(tmp_path: Path):
@@ -180,6 +180,33 @@ class TestRecording:
 
         journal.prune(keep=0)
         assert not list(tmp_path.iterdir())
+
+    # Said, because whoever holds the ending in memory is then the only one
+    # that knows it: the record goes on saying `running`.
+    @staticmethod
+    def test_a_goodbye_whose_record_cannot_be_read_is_raised_on(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        journal = Journal(tmp_path)
+        journal.record(_hello())
+        real_read_text = Path.read_text
+
+        def read_text(path: Path, *args: str, **kwargs: str) -> str:
+            if path.name == "run.json":
+                raise PermissionError(13, "Permission denied")
+            return real_read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+
+        with pytest.raises(PermissionError):
+            journal.record(CastGoodbye(cast_id="c1", status="ok"))
+
+        monkeypatch.undo()
+        assert journal.running() == [journal.read("c1")]
+        assert list(journal.events("c1")) == [
+            _hello(),
+            CastGoodbye(cast_id="c1", status="ok"),
+        ]
 
     # A hole in the middle of the log is the one damage that reads as nothing,
     # and nothing reads the frames past it anyway: the ledger spends itself at

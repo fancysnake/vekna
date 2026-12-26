@@ -252,9 +252,10 @@ class Journal:
 
     # A goodbye for a cast whose hello never landed leaves nothing to close —
     # the daemon would have dropped it, so this is only reachable by a journal
-    # written by hand.
+    # written by hand. A record the disk will not hand over is raised on: the
+    # ending did not land, and the hub keeps the cast only if it is told.
     def _close(self, goodbye: CastGoodbye) -> None:
-        if (record := self.read(goodbye.cast_id)) is None:
+        if (record := self._parsed(goodbye.cast_id)) is None:
             return
         record.status = goodbye.status
         record.detail = goodbye.detail
