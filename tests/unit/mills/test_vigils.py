@@ -143,9 +143,10 @@ class TestDue:
                 vigil="prwatch",
             )
         ]
-        assert [record.getMessage() for record in caplog.records] == [
-            f"vigil prwatch cast heal {hello.cast_id} in /app"
-        ]
+        assert (
+            [record.getMessage() for record in caplog.records]
+            == [f"vigil prwatch cast heal {hello.cast_id} in /app"]
+        )
 
     @staticmethod
     def test_it_waits_out_the_interval_since_the_last_cast_whoever_started_it():

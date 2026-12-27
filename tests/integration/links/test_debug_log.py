@@ -14,10 +14,10 @@ class TestWriting:
         log.write("second")
 
         written = (tmp_path / "debug.log").read_text(encoding="utf-8").splitlines()
-        assert [line.split(" ", maxsplit=1)[1] for line in written] == [
-            "first",
-            "second",
-        ]
+        assert (
+            [line.split(" ", maxsplit=1)[1] for line in written]
+            == ["first", "second"]
+        )
 
     # A log that cannot be written must not end the cast being logged, but an
     # operator watching a file that stopped growing has no way to tell that from

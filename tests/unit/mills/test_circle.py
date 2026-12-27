@@ -609,13 +609,11 @@ class TestTrees:
             cast_id="c1", path="/pool/1", reason="uncommitted changes"
         )
         assert not trees.free
-        assert caplog.record_tuples == [
-            (
-                "vekna.mills.circle",
-                logging.WARNING,
-                "/pool/1 is blocked after cast c1: uncommitted changes",
-            )
-        ]
+        assert caplog.record_tuples == [(
+            "vekna.mills.circle",
+            logging.WARNING,
+            "/pool/1 is blocked after cast c1: uncommitted changes",
+        )]
 
     @staticmethod
     async def test_a_cast_that_dies_before_its_hello_in_a_dirty_tree_says_why():
@@ -728,18 +726,16 @@ class TestBlockedTrees:
         tended = await leasing.tend(request, project="/proj/.git")
 
         assert tended == [HeldTree(path="/pool/1")]
-        assert trees.tended == [
-            (
-                Tending(
-                    asked=request,
-                    project="/proj/.git",
-                    count=2,
-                    base="main",
-                    prepare="make venv",
-                ),
-                {"/pool/1"},
-            )
-        ]
+        assert trees.tended == [(
+            Tending(
+                asked=request,
+                project="/proj/.git",
+                count=2,
+                base="main",
+                prepare="make venv",
+            ),
+            {"/pool/1"},
+        )]
         spawn.exit("c1")
         await running
 
@@ -763,18 +759,16 @@ class TestBlockedTrees:
             ("base", "/proj"),
             ("prepare", "/proj"),
         ]
-        assert trees.tended == [
-            (
-                Tending(
-                    asked=request,
-                    project="/proj/.git",
-                    count=2,
-                    base="main",
-                    prepare="make venv",
-                ),
-                set(),
-            )
-        ]
+        assert trees.tended == [(
+            Tending(
+                asked=request,
+                project="/proj/.git",
+                count=2,
+                base="main",
+                prepare="make venv",
+            ),
+            set(),
+        )]
         assert hub.casts["c1"].blocked is None
         assert caplog.record_tuples == [
             ("vekna.mills.circle", logging.INFO, "altar readied /pool/1")
@@ -826,13 +820,11 @@ class TestBlockedTrees:
         )
 
         assert tended == [FailedTree(path="/pool/1", reason="rebase in progress")]
-        assert caplog.record_tuples == [
-            (
-                "vekna.mills.circle",
-                logging.WARNING,
-                "altar failed /pool/1: rebase in progress",
-            )
-        ]
+        assert caplog.record_tuples == [(
+            "vekna.mills.circle",
+            logging.WARNING,
+            "altar failed /pool/1: rebase in progress",
+        )]
 
     @staticmethod
     async def test_the_altar_says_each_tree_it_found_blocked_and_why(
@@ -848,13 +840,11 @@ class TestBlockedTrees:
         )
 
         assert tended == [BlockedTree(path="/pool/1", reason="never set up")]
-        assert caplog.record_tuples == [
-            (
-                "vekna.mills.circle",
-                logging.INFO,
-                "altar found /pool/1 blocked: never set up",
-            )
-        ]
+        assert caplog.record_tuples == [(
+            "vekna.mills.circle",
+            logging.INFO,
+            "altar found /pool/1 blocked: never set up",
+        )]
 
     @staticmethod
     async def test_the_altar_waits_for_a_lease_in_its_project():

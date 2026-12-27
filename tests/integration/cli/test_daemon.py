@@ -941,9 +941,9 @@ class TestLeftBehind:
 
         record = journal.read("c1")
         assert record is not None
-        assert (record.status, record.detail) == (
-            "disconnected",
-            "no end recorded before the daemon stopped",
+        assert (
+            (record.status, record.detail)
+            == ("disconnected", "no end recorded before the daemon stopped")
         )
         assert "ended 1 cast(s) a stopped daemon left with no end recorded" in _said(
             caplog, logging.INFO
@@ -2425,9 +2425,10 @@ class TestRoom:
             "1 of 1 casts are running on this machine: queue it with"
             " `vekna cast --queue hold_one`, or wait for one to end\n"
         )
-        assert [run.hello.cast_id for run in _runs(queue_rituals / "runs")] == [
-            "holder"
-        ]
+        assert (
+            [run.hello.cast_id for run in _runs(queue_rituals / "runs")]
+            == ["holder"]
+        )
 
     @staticmethod
     async def test_a_resumed_cast_refused_is_told_only_to_wait(

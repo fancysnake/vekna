@@ -92,10 +92,9 @@ class TestContents:
         found = {e.key: e for e in _lines(casts)}
 
         project = found[_PROJECT]
-        assert (project.project, project.view, project.folded) == (
-            "/proj/.git",
-            None,
-            False,
+        assert (
+            (project.project, project.view, project.folded)
+            == ("/proj/.git", None, False)
         )
         assert project.views == (queued, failed, done, running)
         assert project.counts == Counts({"running": 1, "queued": 1, "failed": 1})
@@ -310,10 +309,10 @@ class TestRiteTree:
 
         lines = walked(rite_tree(view))
 
-        assert [(e.key, parent) for e, parent in lines] == [
-            ("t:c1:r1", None),
-            ("t:c1:r2", "t:c1:r1"),
-        ]
+        assert (
+            [(e.key, parent) for e, parent in lines]
+            == [("t:c1:r1", None), ("t:c1:r2", "t:c1:r1")]
+        )
 
 
 class TestHistory:
@@ -362,10 +361,10 @@ class TestHistory:
         ]
         assert [d.views for d in days] == [(late, early), (older,)]
         assert [d.counts for d in days] == [Counts(), Counts({"failed": 1})]
-        assert [[c.streak for c in d.children] for d in days] == [
-            [(late,), (early,)],
-            [(older,)],
-        ]
+        assert (
+            [[c.streak for c in d.children] for d in days]
+            == [[(late,), (early,)], [(older,)]]
+        )
 
     @staticmethod
     @pytest.mark.usefixtures("_tokyo")
@@ -420,17 +419,15 @@ class TestFitted:
 
 
 class TestFoldedAll:
-    _HOLDING = frozenset(
-        {
-            "p:/a/.git",
-            "r:/a/.git:nap",
-            "f:p:/a/.git",
-            "f:r:/a/.git:heal",
-            "p:/b/.git",
-            "f:p:/b/.git",
-            "f:r:/b/.git:nap",
-        }
-    )
+    _HOLDING = frozenset({
+        "p:/a/.git",
+        "r:/a/.git:nap",
+        "f:p:/a/.git",
+        "f:r:/a/.git:heal",
+        "p:/b/.git",
+        "f:p:/b/.git",
+        "f:r:/b/.git:nap",
+    })
 
     def test_every_line_that_holds_casts_is_folded(self):
         reading = _toggled("p:/a/.git")
