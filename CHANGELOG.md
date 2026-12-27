@@ -49,6 +49,10 @@ when.
 
 ### Fixed
 
+- **The docs no longer say `cover_diff` asks before everything its agent
+  runs**: its gate covers the `Bash` tool only. The agent writes test files
+  without a question, and the next coverage run executes them. `examples.md`
+  and `safety.md` now say so.
 - **The window no longer draws the daemon's replay as it comes**: a daemon
   that holds many casts takes seconds to replay them, and the window drew each
   one start and end, with tabs that came and went. The daemon now marks where
