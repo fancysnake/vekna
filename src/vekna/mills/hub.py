@@ -1,11 +1,12 @@
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
 from itertools import groupby
 from operator import itemgetter
 from typing import assert_never
 
 from typing_extensions import override
 
-from vekna.pacts.casts import CastBoard, CastView, Prompt, RiteView
+from vekna.pacts.casts import CastBoard, CastView, EndingLostError, Prompt, RiteView
 from vekna.pacts.routing import Action, Routed, Routes, Surface
 from vekna.wire import (
     SHORT_ID,
@@ -104,6 +105,18 @@ def _unjournalled(_: CastMessage) -> None:
     pass
 
 
+# What decides which ended casts the hub may drop.
+@dataclass
+class _Keeping:
+    # How many ended casts are held; none is all of them. A surface is
+    # replayed every cast held, so a daemon holding all of them sends a
+    # late window its whole life.
+    kept: int | None
+    # The ended casts whose goodbye the journal could not close: the run
+    # record may still say `running`, so the view alone knows how they ended.
+    endings_lost: set[str] = field(default_factory=set)
+
+
 # The daemon's whole model of what is happening. It holds views, not frames: a
 # surface arriving late is sent a replay derived from the view, so a cast that
 # has been streaming for an hour costs one screenful to catch up on rather than
@@ -118,10 +131,7 @@ class Hub(CastBoard, Routes):
         on_journal: Callable[[CastMessage], None] = _unjournalled,
         kept: int | None = None,
     ) -> None:
-        # How many ended casts are held; none is all of them. A surface is
-        # replayed every cast held, so a daemon holding all of them sends a
-        # late window its whole life.
-        self._kept = kept
+        self._keeping = _Keeping(kept=kept)
         self._casts: dict[str, CastView] = {}
         self._surfaces: list[Surface] = []
         # The connection each cast is on, which is how the daemon writes back to
@@ -298,6 +308,7 @@ class Hub(CastBoard, Routes):
         view = self._casts.get(message.cast_id)
         if isinstance(message, CastHello):
             view = self._casts[message.cast_id] = CastView(hello=message)
+            self._keeping.endings_lost.discard(message.cast_id)
         elif view is None:
             self._drop(message, reason=_NO_CAST)
             return
@@ -305,19 +316,22 @@ class Hub(CastBoard, Routes):
             self._drop(message, reason=refused)
             return
         self._unclaim(message)
-        self._accept(message)
+        failure = self._accept(message)
+        if isinstance(message, CastGoodbye) and isinstance(failure, EndingLostError):
+            self._keeping.endings_lost.add(message.cast_id)
         if isinstance(message, (CastGoodbye, TreeFreed, AwaitEnded, AwaitWithdrawn)):
             self._forget()
 
     # The oldest ended casts past the number kept go; the journal still has
     # them. Run whenever a cast becomes forgettable: it ends, its failure is
     # marked seen, its blocked tree is freed, or the cast awaiting it stops.
-    # A cast another still awaits stays: the view is the only place that knows
-    # it ended when its goodbye could not be journaled.
+    # A cast another still awaits stays, and so does one whose ending the
+    # journal lost, until the daemon stops: the view is the only place that
+    # knows how it ended, and a cast that awaits it later reads it here.
     def _forget(self) -> None:
-        if self._kept is None:
+        if (kept := self._keeping.kept) is None:
             return
-        awaited = {
+        held = self._keeping.endings_lost | {
             request.child
             for view in self._casts.values()
             for request in view.on_children.values()
@@ -325,9 +339,9 @@ class Hub(CastBoard, Routes):
         past = [
             cast_id
             for cast_id, view in self._casts.items()
-            if view.forgettable and cast_id not in awaited
+            if view.forgettable and cast_id not in held
         ]
-        for cast_id in past[: max(len(past) - self._kept, 0)]:
+        for cast_id in past[: max(len(past) - kept, 0)]:
             del self._casts[cast_id]
             self._say(
                 kind="cast_goodbye",
@@ -349,20 +363,23 @@ class Hub(CastBoard, Routes):
                     if key[0] != message.cast_id
                 }
 
-    def _accept(self, message: CastMessage) -> None:
-        self._journal(message)
+    def _accept(self, message: CastMessage) -> OSError | None:
+        failure = self._journal(message)
         self._fan_out(message)
         self._say(kind=message.kind, cast_id=message.cast_id, action="applied")
+        return failure
 
     # A disk that is full is the daemon's problem and not the cast's. The
     # journal is called from inside a socket read loop, so an OSError let out of
     # here ends that connection and tells the cast it disconnected — over
     # something the cast did nothing about and can do nothing about.
-    def _journal(self, message: CastMessage) -> None:
+    def _journal(self, message: CastMessage) -> OSError | None:
         try:
             self._on_journal(message)
         except OSError as error:
             self._drop(message, reason=f"not journaled: {error}")
+            return error
+        return None
 
     # The same rule one layer over: a viewer that has gone is the daemon's
     # problem, and the cast writing when it went must not be the one that pays.
