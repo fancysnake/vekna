@@ -1073,7 +1073,7 @@ def _fitting(
         await asyncio.sleep(0)
         return "main"
 
-    async def mark(_: CastSeen) -> str | None:
+    async def mark(_: CastSeen) -> None:
         await asyncio.sleep(0)
 
     async def history_after() -> tuple[timedelta, str]:

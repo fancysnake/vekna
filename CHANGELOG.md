@@ -13,6 +13,11 @@ when.
 
 ### Added
 
+- **`approved`** in `vekna.folio.coding` is an approval gate. It runs the
+  agent and asks the operator about its answer, on every surface. `approve`
+  returns the answer, `reject` raises `ApprovalRejectedError`, and any other
+  reply goes back to the agent in the same session, whose next answer is asked
+  about.
 - **Tabs in the window**: a bar over the right page holds a tab for every
   project together, and one for each project with a cast that runs, is queued,
   asks, or failed and is not marked seen. The project the window opened in and

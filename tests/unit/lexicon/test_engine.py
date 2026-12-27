@@ -761,16 +761,16 @@ class TestFocusSlot:
         assert str(raised.value) == "no Focus registered for medium 'coding'"
 
     @staticmethod
-    def test_a_registry_reset_forgets_the_hint_as_well_as_the_focus():
-        slot = FocusSlot[str]("coding")
-        slot.expect(hint="pip install claude-agent-sdk")
+    def test_a_new_slot_is_cleared_by_the_registry_reset():
+        slot = FocusSlot[str]("fresh")
+        slot.expect(hint="install it")
         slot.register("the focus")
 
         reset_registry()
 
         with pytest.raises(FocusMissingError) as raised:
             slot.resolve()
-        assert str(raised.value) == "no Focus registered for medium 'coding'"
+        assert str(raised.value) == "no Focus registered for medium 'fresh'"
 
 
 class TestPrompts:
