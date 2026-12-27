@@ -740,6 +740,15 @@ class TestFocusSlot:
         assert slot.resolve(default="bash") == "the double"
 
     @staticmethod
+    def test_a_new_slot_is_cleared_with_the_registry():
+        slot = FocusSlot[str]("shell")
+        slot.register("the focus")
+
+        reset_registry()
+
+        assert slot.resolve(default="bash") == "bash"
+
+    @staticmethod
     def test_a_cleared_slot_forgets_the_hint_as_well_as_the_focus():
         slot = FocusSlot[str]("coding")
         slot.expect(hint="pip install claude-agent-sdk")
@@ -752,7 +761,7 @@ class TestFocusSlot:
         assert str(raised.value) == "no Focus registered for medium 'coding'"
 
     @staticmethod
-    def test_a_new_slot_is_cleared_with_the_registry():
+    def test_a_registry_reset_forgets_the_hint_as_well_as_the_focus():
         slot = FocusSlot[str]("coding")
         slot.expect(hint="pip install claude-agent-sdk")
         slot.register("the focus")

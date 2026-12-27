@@ -356,7 +356,7 @@ class TestAsking:
             [text.splitlines()[1] for _, _, text in desk.chat.asked]
             == ["push the fix to #74?"]
         )
-        told = (
+        warned = (
             f"could not tell the remote of decide_requested in cast {_CAST}:"
             " Discord is down"
         )
@@ -364,7 +364,7 @@ class TestAsking:
             record.getMessage()
             for record in caplog.records
             if record.levelno == logging.WARNING
-        ] == [told]
+        ] == [warned]
 
 
 @pytest.mark.asyncio

@@ -132,10 +132,8 @@ class Defaults:
             )
             raise RitualDefinitionError(msg)
         found = self._found(ritual)
-        values: dict[str, JsonValue] = {
-            key: default.value for key, default in found.items()
-        }
-        values.update(given)
+        values = {key: default.value for key, default in found.items()}
+        values |= given
         try:
             return said_only(ritual.components.model_validate(values), given)
         except ValidationError as error:

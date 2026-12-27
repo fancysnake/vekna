@@ -94,11 +94,11 @@ class TestCoding:
         config.write_text("[circle]\ncoding = 0\n", encoding="utf-8")
 
         assert ConfigLimits().coding() is None
-        ignored = (
+        warned = (
             f"{config}: circle.coding: Input should be greater than 0"
             " — [circle] ignored"
         )
-        assert _warned(caplog) == [ignored]
+        assert _warned(caplog) == [warned]
 
 
 @pytest.mark.usefixtures("config")

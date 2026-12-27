@@ -130,7 +130,7 @@ jobs:
           # An empty directory is the one library every runner has, and the
           # sentence it prints is the discovery walk finishing — which is what
           # this job exists to prove of an installed wheel.
-          vekna rituals list | grep -q "no rituals found"
+          vekna rituals list | grep "no rituals found"
 
   github-release:
     needs: verify
