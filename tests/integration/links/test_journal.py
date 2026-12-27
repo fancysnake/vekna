@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from vekna.links.journal import Journal
-from vekna.pacts.casts import DamagedRun, run_cast_id
+from vekna.pacts.casts import DamagedRun, EndingLostError, run_cast_id
 from vekna.wire import CastGoodbye, CastHello, CastQueued, RiteDelta
 
 _WHEN = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
@@ -158,9 +158,10 @@ class TestRecording:
             journal.record(RiteDelta(cast_id="c1", rite_id="r1", delta="lost"))
         _appends_again(events)
 
-        with pytest.raises(OSError, match="log ends there"):
+        with pytest.raises(OSError, match="log ends there") as raised:
             journal.record(CastGoodbye(cast_id="c1", status="ok"))
 
+        assert not isinstance(raised.value, EndingLostError)
         record = journal.read("c1")
         assert record is not None
         assert record.status == "ok"
@@ -180,6 +181,34 @@ class TestRecording:
 
         journal.prune(keep=0)
         assert not list(tmp_path.iterdir())
+
+    # Said, because whoever holds the ending in memory is then the only one
+    # that knows it: the record goes on saying `running`.
+    @staticmethod
+    def test_a_goodbye_whose_record_cannot_be_read_is_raised_on(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        journal = Journal(tmp_path)
+        journal.record(_hello())
+        real_read_text = Path.read_text
+
+        def read_text(path: Path, *args: str, **kwargs: str) -> str:
+            if path.name == "run.json":
+                raise PermissionError(13, "Permission denied")
+            return real_read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+
+        with pytest.raises(EndingLostError) as lost:
+            journal.record(CastGoodbye(cast_id="c1", status="ok"))
+
+        assert isinstance(lost.value.__cause__, PermissionError)
+        monkeypatch.undo()
+        assert journal.running() == [journal.read("c1")]
+        assert list(journal.events("c1")) == [
+            _hello(),
+            CastGoodbye(cast_id="c1", status="ok"),
+        ]
 
     # A hole in the middle of the log is the one damage that reads as nothing,
     # and nothing reads the frames past it anyway: the ledger spends itself at

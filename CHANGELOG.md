@@ -61,6 +61,11 @@ when.
   the window stayed empty or flashed one old cast after another as running.
   The daemon now holds `[circle] kept_casts` ended casts and forgets the
   oldest past that. It keeps a failure until you mark it seen.
+- **A cast that awaits a child whose ending the disk lost no longer waits
+  forever.** When the journal could not write a cast's ending, the daemon
+  still forgot the cast once enough newer casts ended, and a parent that
+  awaited it later read a record that said `running`. The daemon now keeps
+  such a cast until it stops.
 
 ## [3.3.0] - 2026-11-29
 

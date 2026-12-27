@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from stat import S_ISDIR
 
-from vekna.pacts.casts import DamagedRun, Run, run_cast_id, run_started
+from vekna.pacts.casts import DamagedRun, EndingLostError, Run, run_cast_id, run_started
 from vekna.wire import (
     CastGoodbye,
     CastHello,
@@ -59,7 +59,11 @@ class Journal:
             # append, a cast that ended on a failed write stayed `running`
             # forever, and `prune` collects nothing that is still running.
             if isinstance(message, CastGoodbye):
-                self._close(message)
+                try:
+                    self._close(message)
+                except OSError as error:
+                    msg = f"cast {message.cast_id} ended {message.status} unrecorded"
+                    raise EndingLostError(msg) from error
 
     # Once a log is behind it stays behind. An append that failed leaves the log
     # short, and a short log is what every interrupted cast leaves — a resume
@@ -105,10 +109,10 @@ class Journal:
                 self._write(record)
             self._unmarked.discard(cast_id)
 
-    # `read` answers a disk that will not talk with `None`, which would read
-    # here as "nothing to mark" and settle a debt the disk never let this pay.
-    # A record that is torn, or that was never written, is one no resume accepts
-    # either: nothing left to mark, and the retry stops.
+    # Unlike `read`, a disk that will not talk is raised on rather than answered
+    # with `None`: the callers act on a record's absence, and a disk that refused
+    # is not an absent record. A record that is torn, or that was never written,
+    # is one no resume accepts either, and reads as `None`.
     def _parsed(self, cast_id: str) -> RunRecord | None:
         try:
             return read_record(self._root, cast_id)
@@ -254,7 +258,7 @@ class Journal:
     # the daemon would have dropped it, so this is only reachable by a journal
     # written by hand.
     def _close(self, goodbye: CastGoodbye) -> None:
-        if (record := self.read(goodbye.cast_id)) is None:
+        if (record := self._parsed(goodbye.cast_id)) is None:
             return
         record.status = goodbye.status
         record.detail = goodbye.detail

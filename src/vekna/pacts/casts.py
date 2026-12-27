@@ -36,6 +36,14 @@ class DamagedRun:
 Run = RunRecord | DamagedRun
 
 
+# A goodbye the journal could not close the record for: the record may still say
+# `running`, so whoever holds the ending in memory is the only one that knows
+# it. A failed log append alone is not this — the record says how the cast
+# ended.
+class EndingLostError(OSError):
+    pass
+
+
 def run_cast_id(run: Run) -> str:
     return run.cast_id if isinstance(run, DamagedRun) else run.hello.cast_id
 
