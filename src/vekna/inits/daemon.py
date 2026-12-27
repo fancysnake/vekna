@@ -159,7 +159,14 @@ def _end_unheld(journal: Journal, held: set[str]) -> None:
 
 async def _serving(*, path: Path, debug: Path | None) -> int:
     journal = Journal(default_runs_root())
-    hub = Hub(on_routed=_sink(debug), on_journal=journal.record, kept=kept_casts())
+    # Made after the hub, which reads it only once a cast has ended.
+    circle: Circle
+    hub = Hub(
+        on_routed=_sink(debug),
+        on_journal=journal.record,
+        kept=kept_casts(),
+        held=lambda: circle.seeing_out,
+    )
     if debug is not None:
         _log.info("logging every event to %s", debug)
     # Trimmed once at startup rather than on every write, and before the socket

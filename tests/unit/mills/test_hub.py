@@ -1354,6 +1354,19 @@ class TestForgetting:
         assert list(hub.casts) == ["c1", "c3"]
 
     @staticmethod
+    def test_a_held_cast_stays_until_the_ending_after_it_is_let_go():
+        holding = {"c1"}
+        hub = Hub(kept=1, held=lambda: holding)
+        _ended_casts(hub, "c1", "c2", "c3")
+        held = list(hub.casts)
+        holding.clear()
+
+        _ended_casts(hub, "c4")
+
+        assert held == ["c1", "c3"]
+        assert list(hub.casts) == ["c4"]
+
+    @staticmethod
     def test_a_cast_whose_ending_the_journal_lost_stays():
         def full_disk(message: CastMessage) -> None:
             if message == CastGoodbye(cast_id="c1", status="ok"):

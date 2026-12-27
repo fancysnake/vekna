@@ -66,6 +66,11 @@ when.
   still forgot the cast once enough newer casts ended, and a parent that
   awaited it later read a record that said `running`. The daemon now keeps
   such a cast until it stops.
+- **A tree a cast left dirty no longer goes unshown on a daemon left up for
+  days.** The daemon learns of the tree after the cast's ending, and it had
+  already forgotten a cast that ended with enough newer ended casts behind it.
+  The window never showed that tree as blocked. The daemon now keeps a cast
+  until its tree is back.
 
 ## [3.3.0] - 2026-11-29
 

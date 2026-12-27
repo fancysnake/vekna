@@ -206,7 +206,7 @@ def _circle(
     records: dict[str, RunRecord] | None = None,
     kept: int | None = None,
 ) -> tuple[Circle, Hub, _Spawn]:
-    hub, spawn = Hub(kept=kept), _Spawn()
+    hub, spawn = Hub(kept=kept, held=lambda: circle.seeing_out), _Spawn()
     alive = alive or _Alive()
     behind = LeftBehind(casts=hub, spawned=alive.left, alive=alive)
     leasing = Leasing(left=behind, spawn=spawn, trees=trees or _Trees(), limits=limits)
@@ -458,6 +458,11 @@ def _left_blocked(hub: Hub, cast_id: str, tree: str) -> None:
     hub.apply(TreeBlocked(cast_id=cast_id, path=tree, reason="uncommitted changes"))
 
 
+def _ended(hub: Hub, cast_id: str) -> None:
+    hub.apply(_hello(cast_id))
+    hub.apply(CastGoodbye(cast_id=cast_id, status="ok"))
+
+
 async def _asked_for_a_tree(circle: Circle, spawn: _Spawn, cast_id: str) -> None:
     circle.enqueue(_hello(cast_id))
     await _settled()
@@ -615,6 +620,42 @@ class TestTrees:
             logging.WARNING,
             "/pool/1 is blocked after cast c1: uncommitted changes",
         )]
+
+    @staticmethod
+    async def test_a_cast_past_the_number_kept_stays_to_be_told_its_tree_is_blocked():
+        trees = _Trees("/pool/1")
+        trees.blocked["/pool/1"] = "uncommitted changes"
+        circle, hub, spawn = _circle(_Limits(), trees, kept=1)
+        await _asked_for_a_tree(circle, spawn, "c1")
+        hub.apply(_hello("c1"))
+        _ended(hub, "c2")
+        hub.apply(CastGoodbye(cast_id="c1", status="ok"))
+
+        spawn.exit("c1")
+        await _settled()
+
+        assert list(hub.casts) == ["c1", "c2"]
+        assert hub.casts["c1"].blocked == TreeBlocked(
+            cast_id="c1", path="/pool/1", reason="uncommitted changes"
+        )
+
+    @staticmethod
+    async def test_a_cast_whose_tree_is_back_is_forgotten_at_the_next_ending():
+        trees = _Trees("/pool/1")
+        circle, hub, spawn = _circle(_Limits(), trees, kept=1)
+        await _asked_for_a_tree(circle, spawn, "c1")
+        hub.apply(_hello("c1"))
+        _ended(hub, "c2")
+        hub.apply(CastGoodbye(cast_id="c1", status="ok"))
+        held = list(hub.casts)
+        spawn.exit("c1")
+        await _settled()
+
+        _ended(hub, "c3")
+
+        assert held == ["c1", "c2"]
+        assert list(hub.casts) == ["c3"]
+        assert trees.free == ["/pool/1"]
 
     @staticmethod
     async def test_a_cast_that_dies_before_its_hello_in_a_dirty_tree_says_why():

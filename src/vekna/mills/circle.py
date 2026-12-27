@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from typing import Literal
 
@@ -303,6 +303,12 @@ class Circle(CastQueue):
         # still `queued` in the view, and has to hold its slot all the same.
         self._launching: dict[str, asyncio.Task[None]] = {}
 
+    # The casts the hub must not forget yet: each may still be said to have
+    # left its tree blocked, after its goodbye.
+    @property
+    def seeing_out(self) -> Collection[str]:
+        return self._launching.keys()
+
     # A tree that is parked or gone blocks nothing any more. Raises `TreeError`.
     async def tend(self, request: AltarRequested, *, project: str) -> list[TendedTree]:
         trees = await self._leasing.tend(request, project=project)
@@ -435,7 +441,7 @@ class Circle(CastQueue):
         cast_id = hello.cast_id
         try:
             try:
-                ran = await self._leasing.run(hello, parked=self._freed)
+                ran = await self._leased(hello)
             finally:
                 del self._launching[cast_id]
         except Exception as error:
@@ -449,10 +455,16 @@ class Circle(CastQueue):
             # sticks every tree, is what starts the queue again.
             self._queue.insert(0, cast_id)
             return
-        if ran.blocked is not None:
-            self._hub.apply(ran.blocked)
         self._failed(cast_id, _why(ran.exited))
         self._start()
+
+    # A tree left blocked is said while the cast is still launching, which is
+    # what keeps the hub from forgetting the cast first.
+    async def _leased(self, hello: CastHello) -> _Ran | None:
+        ran = await self._leasing.run(hello, parked=self._freed)
+        if ran is not None and ran.blocked is not None:
+            self._hub.apply(ran.blocked)
+        return ran
 
     # A parked tree is back in the pool, so whatever cast left it blocked is
     # told the block is over, and no window goes on showing it.
