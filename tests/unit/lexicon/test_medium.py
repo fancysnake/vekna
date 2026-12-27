@@ -179,10 +179,9 @@ class TestMedium:
 
         ended = next(e for e in grimoire.events if isinstance(e, RiteEnded))
         assert returned == "output"
-        assert (ended.status, ended.result, ended.error) == (
-            "reported",
-            "output",
-            "exit 1",
+        assert (
+            (ended.status, ended.result, ended.error)
+            == ("reported", "output", "exit 1")
         )
 
     @staticmethod
@@ -260,10 +259,9 @@ class TestMediumBoundary:
             e for e in grimoire.events if isinstance(e, RiteBegan) and e.name == "pick"
         )
         ended = next(e for e in grimoire.events if isinstance(e, RiteEnded))
-        assert (began.category, ended.rite_id, ended.status) == (
-            "medium",
-            began.rite_id,
-            "error",
+        assert (
+            (began.category, ended.rite_id, ended.status)
+            == ("medium", began.rite_id, "error")
         )
 
 
@@ -414,11 +412,9 @@ class TestMediumWrapper:
     def test_introspects_as_the_function_it_wraps():
         echo = _echo()
 
-        assert (echo.__name__, echo.__qualname__, echo.__module__, echo.__doc__) == (
-            "echo",
-            "_echo.<locals>.echo",
-            __name__,
-            "says the command back",
+        assert (
+            (echo.__name__, echo.__qualname__, echo.__module__, echo.__doc__)
+            == ("echo", "_echo.<locals>.echo", __name__, "says the command back")
         )
 
     @staticmethod

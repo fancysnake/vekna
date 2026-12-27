@@ -7,6 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from vekna.mills.hub import Hub, recalled, replayed
+from vekna.pacts.casts import EndingLostError
 from vekna.pacts.routing import Routed, Surface
 from vekna.wire import (
     AltarRequested,
@@ -1353,10 +1354,10 @@ class TestForgetting:
         assert list(hub.casts) == ["c1", "c3"]
 
     @staticmethod
-    def test_a_cast_whose_goodbye_was_not_journaled_stays():
+    def test_a_cast_whose_ending_the_journal_lost_stays():
         def full_disk(message: CastMessage) -> None:
             if message == CastGoodbye(cast_id="c1", status="ok"):
-                raise OSError(28, "No space left on device")
+                raise EndingLostError(28, "No space left on device")
 
         hub = Hub(on_journal=full_disk, kept=1)
 
@@ -1365,12 +1366,24 @@ class TestForgetting:
         assert list(hub.casts) == ["c1", "c3"]
 
     @staticmethod
+    def test_a_cast_whose_record_says_how_it_ended_is_forgotten_past_a_failed_log():
+        def full_disk(message: CastMessage) -> None:
+            if message == CastGoodbye(cast_id="c1", status="ok"):
+                raise OSError(28, "No space left on device")
+
+        hub = Hub(on_journal=full_disk, kept=1)
+
+        _ended_casts(hub, "c1", "c2", "c3")
+
+        assert list(hub.casts) == ["c3"]
+
+    @staticmethod
     def test_a_cast_that_says_hello_again_and_ends_journaled_is_forgotten():
         failing = iter([True])
 
         def full_disk(message: CastMessage) -> None:
             if isinstance(message, CastGoodbye) and next(failing, False):
-                raise OSError(28, "No space left on device")
+                raise EndingLostError(28, "No space left on device")
 
         hub = Hub(on_journal=full_disk, kept=1)
         _ended_casts(hub, "c1")

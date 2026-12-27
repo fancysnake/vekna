@@ -526,11 +526,12 @@ def _recorded_components(
     if unknown := [key for key in recorded if key not in fields]:
         msg = f"{unfit} — it takes no {', '.join(repr(key) for key in unknown)}"
         raise RitualDefinitionError(msg)
-    values = {key: default.value for key, default in (defaults or {}).items()}
+    values: dict[str, JsonValue] = {
+        key: default.value for key, default in (defaults or {}).items()
+    }
+    values.update(recorded)
     try:
-        return said_only(
-            ritual.components.model_validate(values | dict(recorded)), recorded
-        )
+        return said_only(ritual.components.model_validate(values), recorded)
     except ValidationError as error:
         msg = f"{unfit} — {explained(error)}"
         raise RitualDefinitionError(msg) from error

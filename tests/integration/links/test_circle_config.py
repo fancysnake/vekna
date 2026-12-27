@@ -94,12 +94,11 @@ class TestCoding:
         config.write_text("[circle]\ncoding = 0\n", encoding="utf-8")
 
         assert ConfigLimits().coding() is None
-        assert _warned(caplog) == [
-            (
-                f"{config}: circle.coding: Input should be greater than 0"
-                " — [circle] ignored"
-            )
-        ]
+        ignored = (
+            f"{config}: circle.coding: Input should be greater than 0"
+            " — [circle] ignored"
+        )
+        assert _warned(caplog) == [ignored]
 
 
 @pytest.mark.usefixtures("config")
@@ -233,7 +232,7 @@ class TestTheUserSProjectTable:
         config.write_text(
             f'[projects.mine]\npath = "{project}"\n'
             f"[projects.mine.circle]\nprocesses = {_MINE}\nworktrees = {_MINE}\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert ConfigLimits().processes(str(project)) == _THE_PROJECT_S
@@ -248,7 +247,7 @@ class TestTheUserSProjectTable:
         config.write_text(
             f'[projects.mine]\npath = "{project}"\n'
             "[projects.mine.circle]\nthreads = 2\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert ConfigLimits().processes(str(project)) == DEFAULT_PROCESSES
@@ -263,7 +262,7 @@ class TestTheUserSProjectTable:
         config.write_text(
             f'[projects.mine]\npath = "{tmp_path}"\n'
             f"[projects.mine.circle]\ncoding = {_CODING}\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert ConfigLimits().coding() is None

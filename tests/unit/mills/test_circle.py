@@ -6,6 +6,7 @@ import pytest
 
 from vekna.mills.circle import Awaits, Circle, CodingPool, Leasing, LeftBehind
 from vekna.mills.hub import Hub
+from vekna.pacts.casts import EndingLostError
 from vekna.pacts.circle import Exited, Full, Limits, Spawned, Tending, TreeError, Trees
 from vekna.pacts.routing import Surface
 from vekna.wire import (
@@ -1035,7 +1036,7 @@ class TestAwaitsReads:
     def test_a_child_whose_ending_never_reached_the_journal_is_still_answered():
         def full_disk(message: WireMessage) -> None:
             if message == CastGoodbye(cast_id="child", status="ok"):
-                raise OSError(28, "No space left on device")
+                raise EndingLostError(28, "No space left on device")
 
         hub = Hub(on_journal=full_disk, kept=1)
         records = _Records(child=RunRecord(hello=_hello("child")))

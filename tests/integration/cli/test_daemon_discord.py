@@ -174,7 +174,7 @@ def _discord_config(rituals: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     config.write_text(
         f'[projects.here]\npath = "{rituals}"\n'
         f"[discord]\nguild = {_GUILD}\nallow = [{_OPERATOR}]\n",
-        encoding="utf-8",
+        encoding="utf-8"
     )
     config.with_name("discord-token").write_text("s3cret\n", encoding="utf-8")
     return config
@@ -233,16 +233,14 @@ class TestDiscord:
                 allow=frozenset({_OPERATOR}),
             )
         ]
-        assert chat.asked == [
+        assert chat.asked == [(
+            discord_config.parents[2].name,
+            "asker",
             (
-                discord_config.parents[2].name,
-                "asker",
-                (
-                    f"❓ **asker** `{asker.hello.cast_id[:8]}` asks\n"
-                    "merge #74 now?\n💬 _reply yes or no_"
-                ),
-            )
-        ]
+                f"❓ **asker** `{asker.hello.cast_id[:8]}` asks\n"
+                "merge #74 now?\n💬 _reply yes or no_"
+            ),
+        )]
         assert chat.offered == [("👍", "❌")]
         assert (refused, taken) == ("'maybe' is not one of yes, no", None)
         assert chat.said == [("t1", "✅ ACK")]
@@ -358,12 +356,11 @@ class TestDiscord:
 
         assert unplugged == ["attached", "detached"]
         assert chat.closed
-        assert _said(caplog, logging.ERROR).splitlines() == [
-            (
-                "Discord is off until its config changes or the daemon restarts:"
-                " RemoteError('the connection ended')"
-            )
-        ]
+        off = (
+            "Discord is off until its config changes or the daemon restarts:"
+            " RemoteError('the connection ended')"
+        )
+        assert _said(caplog, logging.ERROR).splitlines() == [off]
 
     @staticmethod
     @pytest.mark.usefixtures("discord_config")
@@ -384,9 +381,8 @@ class TestDiscord:
 
         assert unplugged == ["attached", "detached"]
         start.assert_awaited_once_with("s3cret")
-        assert _said(caplog, logging.ERROR).splitlines() == [
-            (
-                "Discord is off until its config changes or the daemon restarts:"
-                " RemoteError('Improper token has been passed.')"
-            )
-        ]
+        off = (
+            "Discord is off until its config changes or the daemon restarts:"
+            " RemoteError('Improper token has been passed.')"
+        )
+        assert _said(caplog, logging.ERROR).splitlines() == [off]
