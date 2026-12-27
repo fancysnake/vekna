@@ -64,12 +64,10 @@ class TestDefaults:
 
     @staticmethod
     def test_a_project_key_overrides_its_global_twin_and_spares_the_rest():
-        defaults = Defaults(
-            [
-                (PROJECT, _config({"name": "repo"})),
-                (GLOBAL, _config({"name": "world", "loud": True})),
-            ]
-        )
+        defaults = Defaults([
+            (PROJECT, _config({"name": "repo"})),
+            (GLOBAL, _config({"name": "world", "loud": True})),
+        ])
 
         assert defaults.of(GREET) == {
             "name": Default("repo", PROJECT),
@@ -157,12 +155,10 @@ class TestDefaults:
 
     @staticmethod
     def test_a_config_the_whole_model_refuses_names_its_files():
-        defaults = Defaults(
-            [
-                (PROJECT, Config.model_validate({"defaults": {"span": {"stop": 1}}})),
-                (GLOBAL, Config.model_validate({"defaults": {"span": {"start": 3}}})),
-            ]
-        )
+        defaults = Defaults([
+            (PROJECT, Config.model_validate({"defaults": {"span": {"stop": 1}}})),
+            (GLOBAL, Config.model_validate({"defaults": {"span": {"start": 3}}})),
+        ])
 
         with pytest.raises(RitualDefinitionError) as raised:
             defaults.of(SPAN)
@@ -272,16 +268,12 @@ class TestDefaults:
             exits=(),
             ends=True,
         )
-        defaults = Defaults(
-            [
-                (
-                    PROJECT,
-                    Config.model_validate(
-                        {"defaults": {"nested": {"shallow": {}, "outer": {"deep": {}}}}}
-                    ),
-                )
-            ]
-        )
+        defaults = Defaults([(
+            PROJECT,
+            Config.model_validate(
+                {"defaults": {"nested": {"shallow": {}, "outer": {"deep": {}}}}}
+            ),
+        )])
 
         with pytest.raises(RitualDefinitionError) as raised:
             defaults.of(nested)

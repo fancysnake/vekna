@@ -54,7 +54,7 @@ class TestVigils:
             'args = { author = "me", max_prs = 3 }\n'
             + _listed(app, api)
             + '[projects.gone]\npath = "/no/such/checkout"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert ConfigVigils().vigils() == [
@@ -92,7 +92,7 @@ class TestVigils:
             + _listed(app, api, web)
             + f'[projects.api.vigil.prwatch]\nevery = {_DAILY}\nritual = "heal.main"\n'
             f'[projects.api.vigil.tidy]\nevery = {_DAILY}\nritual = "tidy"\n',
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert ConfigVigils().vigils() == [

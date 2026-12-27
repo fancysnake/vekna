@@ -37,6 +37,7 @@ from vekna.lexicon._mills.engine import (
     offer_prompt,
     prompt_runner,
     recovery_for,
+    reset_registry,
     run_cast,
 )
 from vekna.lexicon._pacts import Channel, RiteBegan, RiteEnded, RiteStreamed
@@ -310,9 +311,10 @@ class TestFailedRiteIsJournaled:
     def test_a_step_that_raises_still_closes_its_rite(cls):
         finished = cls._finished(cls._cast(detonate))
 
-        assert [(e.rite_id, e.status, e.error) for e in finished] == [
-            ("r1", "error", "BoomError")
-        ]
+        assert (
+            [(e.rite_id, e.status, e.error) for e in finished]
+            == [("r1", "error", "BoomError")]
+        )
 
     @classmethod
     def test_a_medium_that_raises_is_not_journaled_as_success(cls):
@@ -320,10 +322,10 @@ class TestFailedRiteIsJournaled:
 
         # The medium closes first, then the step it brought down with it, which
         # alone says what was raised.
-        assert [(e.rite_id, e.status, e.error) for e in finished] == [
-            ("r2", "error", None),
-            ("r1", "error", "BoomError"),
-        ]
+        assert (
+            [(e.rite_id, e.status, e.error) for e in finished]
+            == [("r2", "error", None), ("r1", "error", "BoomError")]
+        )
 
     @classmethod
     def test_renderer_marks_a_failed_rite(cls):
@@ -736,6 +738,15 @@ class TestFocusSlot:
         slot.register("the double")
 
         assert slot.resolve(default="bash") == "the double"
+
+    @staticmethod
+    def test_a_new_slot_is_cleared_with_the_registry():
+        slot = FocusSlot[str]("shell")
+        slot.register("the focus")
+
+        reset_registry()
+
+        assert slot.resolve(default="bash") == "bash"
 
     @staticmethod
     def test_a_cleared_slot_forgets_the_hint_as_well_as_the_focus():

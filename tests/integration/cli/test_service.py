@@ -29,7 +29,7 @@ def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         project / "systemctl",
         f'echo "$@" >> "{tmp_path}/asked"\n'
         f'[ "$2" = is-active ] && [ ! -e "{tmp_path}/active" ] && exit 3\n'
-        "exit 0\n",
+        "exit 0\n"
     )
     _tool(project / "vekna")
     _tool(home / ".local" / "bin" / "vekna")
@@ -186,9 +186,9 @@ class TestServiceRuns:
         disabled = _service("disable")
 
         assert (stopped.exit_code, stopped.output) == (0, "stopped the daemon\n")
-        assert (disabled.exit_code, disabled.output) == (
-            0,
-            "the daemon no longer starts at login\n",
+        assert (
+            (disabled.exit_code, disabled.output)
+            == (0, "the daemon no longer starts at login\n")
         )
         assert _asked(home) == [
             "--user is-active --quiet vekna.service",
