@@ -75,3 +75,7 @@
 - `mutmut show` on a survivor a CI log names fails with `Could not find
   mutant` while `mutants/` is from an older tree. `mutmut run
   'vekna.mills.book.bookmarks.*'` regenerates it for that module alone.
+- `mise exec -- black src tests` to format three files rewrote 27 files nobody
+  touched: `main` does not pass `black --check` with the black the lock file
+  pins. Format by path, and for a file `main` already fails, apply by hand the
+  hunks of `black --diff` that fall on your own lines.

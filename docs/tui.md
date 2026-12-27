@@ -277,3 +277,40 @@ other folds stay as you left them.
 A project leaves the bar when it has no such cast left and the window is not on
 it. Mark a failed cast seen with `s` and its tab no longer counts it.
 A bar wider than the right page is cut and ends in `…`.
+
+## Keep a bookmark
+
+A bookmark is a tab you write in `~/.config/vekna/config.toml`. It names the
+projects, the rituals, or both whose casts it shows:
+
+```toml
+[[window.bookmarks]]
+name = "heals"
+projects = ["blog", "shop"]   # names of your [projects.<name>] tables
+rituals = ["heal.pr"]
+```
+
+Every window shows your bookmarks after the tab of every project and before
+the tabs of the projects that run, in the order of the config:
+
+```text
+ ` all │ 1 heals ▶2 │ 2 blog write_tests ▶1 │ 3 shop ▶2 ⏸1
+```
+
+A bookmark stays in the bar when nothing in it runs. Turn to it and the window
+shows only the casts it holds, across its projects, in the tree view and in the
+history view. A bookmark with no `projects` holds its rituals in every project.
+A bookmark with no `rituals` holds every cast of its projects. A project that a
+bookmark holds still gets its own tab while it runs.
+
+On a bookmark, `c` casts in the project the window was last on. The contents
+mark that project with `◆` when the bookmark holds it. Enter on a project line
+shows that project alone.
+
+The window reads the bookmarks again every few seconds. It leaves out a
+bookmark that names a project your `[projects]` does not have, one that names
+no projects and no rituals, and one with the name of a bookmark before it. The
+note line says which and why, and `vekna audit` lists the same. The window
+never writes the config, so no key makes or removes a bookmark. Only your own
+config saves bookmarks: `vekna audit` names one in a project's `.vekna.toml` as
+ignored.

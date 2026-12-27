@@ -263,10 +263,26 @@ class Entry:  # pylint: disable=too-many-instance-attributes
         )
 
 
+# A bookmark the operator wrote in their config: the casts of `rituals` in
+# `projects`, where an empty set stands for every one.
+@dataclass(frozen=True)
+class Saved:
+    name: str
+    projects: frozenset[str] = frozenset()
+    rituals: frozenset[str] = frozenset()
+
+    def holds(self, view: CastView) -> bool:
+        hello = view.hello
+        return (not self.projects or hello.project in self.projects) and (
+            not self.rituals or hello.ritual in self.rituals
+        )
+
+
 # One place in the bar along the top, for a project with a cast that is live,
 # asks, or failed and is not marked seen. With one such cast it is on that
 # cast: `ritual` names it and `key` is its line. With several it is on the
-# project. `above` are the lines that must be open for it to show.
+# project. `above` are the lines that must be open for it to show. One the
+# operator saved has no project of its own: `saved` says what it holds.
 @dataclass(frozen=True)
 class Bookmark:
     project: str
@@ -274,6 +290,12 @@ class Bookmark:
     above: frozenset[str] = frozenset()
     ritual: str | None = None
     key: str | None = None
+    saved: Saved | None = None
+
+    # What the window is on when it is on this one.
+    @property
+    def shows(self) -> Saved | str:
+        return self.saved or self.project
 
 
 # How the contents are read: the lines the operator toggled away from how they

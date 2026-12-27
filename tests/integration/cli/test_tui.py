@@ -13,6 +13,7 @@ from textual.widgets.tree import TreeNode
 
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
 from vekna.mills.hub import Hub
+from vekna.pacts.casts import Saved
 from vekna.wire import (
     CastCancelRequested,
     CastGoodbye,
@@ -346,10 +347,10 @@ class TestContents:
             output = "\n".join(app.query_one("#log", Log).lines)
         assert lines[3] == "      …"
         assert lines[4].rsplit("  ", 1)[0] == "      ▶ coding"
-        assert [line.rsplit("  ", 1)[0] for line in head[2:]] == [
-            "▶ watch",
-            "  ▶ coding",
-        ]
+        assert (
+            [line.rsplit("  ", 1)[0] for line in head[2:]]
+            == ["▶ watch", "  ▶ coding"]
+        )
         assert head[1] == "main · /proj"
         assert output == "[red] check"
 
@@ -368,11 +369,10 @@ class TestContents:
             await pilot.pause(_PAINTED)
 
             lines = _contents(app)
-        assert [line.rsplit("  ", 1)[0] for line in lines[3:]] == [
-            "      ▶ watch",
-            "        ▶ coding",
-            "      ▶ shell",
-        ]
+        assert (
+            [line.rsplit("  ", 1)[0] for line in lines[3:]]
+            == ["      ▶ watch", "        ▶ coding", "      ▶ shell"]
+        )
 
     @staticmethod
     async def test_a_cast_that_ended_still_asking_says_so():
@@ -1574,10 +1574,10 @@ class TestFolding:
 
             again = _contents(app)
         assert [line.strip().split("  ")[0] for line in brief[3:]] == ["…", "▶ repair"]
-        assert [line.strip().split("  ")[0] for line in whole[3:]] == [
-            "✓ watch",
-            "▶ repair",
-        ]
+        assert (
+            [line.strip().split("  ")[0] for line in whole[3:]]
+            == ["✓ watch", "▶ repair"]
+        )
         assert [line.strip().split("  ")[0] for line in again[3:]] == ["…", "▶ repair"]
 
     @staticmethod
@@ -1602,10 +1602,10 @@ class TestFolding:
 
             unfolded = _contents(app)
         assert [line.strip().split("  ")[0] for line in folded[3:]] == ["▸ ▶ watch"]
-        assert [line.strip().split("  ")[0] for line in unfolded[3:]] == [
-            "▶ watch",
-            "▶ coding",
-        ]
+        assert (
+            [line.strip().split("  ")[0] for line in unfolded[3:]]
+            == ["▶ watch", "▶ coding"]
+        )
 
     @staticmethod
     async def test_space_on_a_failed_cast_opens_its_rites():
@@ -3274,3 +3274,142 @@ class TestBookmarks:
             cursor = _cursor(app)
         assert bookmarks == " ` all │ 1 proj sweep ✗1 "
         assert cursor == "c:c2"
+
+
+_HEALS = Saved(
+    name="heals",
+    projects=frozenset({"/alpha/.git", "/zeta/.git"}),
+    rituals=frozenset({"heal"}),
+)
+
+
+# A `heal` in two projects the bookmark names, and two casts it does not hold:
+# another ritual in one of them, and a `heal` in the window's own project.
+def _heals() -> Hub:
+    hub = Hub()
+    hub.apply(_hello("c1", "heal"))
+    hub.apply(_hello_in("alpha", "c2", "heal"))
+    hub.apply(_hello_in("alpha", "c3", "nap"))
+    hub.apply(_hello_in("zeta", "c4", "heal"))
+    return hub
+
+
+# The app over `hub` with the bookmarks its config saves, read as the last
+# entry of `saved`.
+def _saving(hub: Hub, saved: list[tuple[Saved, ...]]) -> VeknaApp:
+    async def unasked(_: object) -> None:
+        await asyncio.sleep(0)
+
+    async def history_after() -> tuple[timedelta, str]:
+        await asyncio.sleep(0)
+        return timedelta.max, ""
+
+    async def read_saved() -> tuple[tuple[Saved, ...], str]:
+        await asyncio.sleep(0)
+        return saved[-1], ""
+
+    return VeknaApp(
+        casts=hub,
+        opened=Opened(project="/proj/.git", root="/proj", history_after=timedelta.max),
+        daemon=_Vigils().to_daemon(send=lambda _: None, mark=unasked),
+        outside=Outside(
+            branch_of=unasked,
+            history_after=history_after,
+            saved=read_saved,
+            now=lambda: _NOW,
+        ),
+    )
+
+
+@pytest.mark.asyncio
+class TestSavedBookmarks:
+    @staticmethod
+    async def test_a_saved_tab_is_first_and_shows_only_the_casts_it_holds():
+        app = _saving(_heals(), [(_HEALS,)])
+
+        async with app.run_test(size=(120, 24)) as pilot:
+            await pilot.pause(_PAINTED)
+            bookmarks = _text(app, "#bookmarks")
+            await pilot.press("1")
+            await pilot.pause(_PAINTED)
+
+            scope = _text(app, "#scope")
+            lines = _contents(app)
+            hint = _text(app, "#hint")
+        assert bookmarks == (
+            " ` all │ 1 heals ▶2 │ 2 alpha ▶2 │ 3 proj heal ▶1 │ 4 zeta heal ▶1 "
+        )
+        assert scope == "2 running  (heals)"
+        assert lines == [
+            "alpha (1 running)",
+            "  heal",
+            "    ▶ @now  c2",
+            "zeta (1 running)",
+            "  heal",
+            "    ▶ @now  c4",
+        ]
+        assert "enter show alone" in hint
+
+    @staticmethod
+    async def test_a_saved_tab_stays_when_nothing_in_it_runs_and_the_arrows_pass_it():
+        hub = Hub()
+        hub.apply(_hello("c1", "nap"))
+        app = _saving(hub, [(_HEALS,)])
+        seen: list[str] = []
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            bookmarks = _text(app, "#bookmarks")
+            await pilot.press("tab")
+            for key in ("right", "right", "right", "left", "left"):
+                await pilot.press(key)
+                await pilot.pause(_PAINTED)
+                seen.append(_text(app, "#scope"))
+
+        assert bookmarks == " ` all │ 1 heals │ 2 proj nap ▶1 "
+        assert seen == [
+            "1 running  (all projects)",
+            "no casts  (heals)",
+            "1 running  (proj)",
+            "no casts  (heals)",
+            "1 running  (all projects)",
+        ]
+
+    @staticmethod
+    async def test_enter_on_a_project_of_a_saved_tab_shows_it_alone():
+        app = _saving(_heals(), [(_HEALS,)])
+
+        async with app.run_test() as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("1")
+            await pilot.pause(_PAINTED)
+            _to(app, "p:/zeta/.git")
+            await pilot.press("enter")
+            await pilot.pause(_PAINTED)
+
+            scope = _text(app, "#scope")
+            note = _text(app, "#note")
+        assert scope == "1 running  (zeta)"
+        assert note == "on zeta · c casts in /zeta"
+
+    @staticmethod
+    async def test_an_edited_bookmark_counts_in_the_open_window(
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr("vekna.gates.cli.tui._CONFIG_SECONDS", 0.01)
+        naps = Saved(name="heals", rituals=frozenset({"nap"}))
+        saved: list[tuple[Saved, ...]] = [(_HEALS,)]
+        app = _saving(_heals(), saved)
+
+        async with app.run_test(size=(120, 24)) as pilot:
+            await pilot.pause(_PAINTED)
+            await pilot.press("1")
+            saved.append((naps,))
+            await pilot.pause(_PAINTED)
+            edited = (_text(app, "#bookmarks").split(" │ ")[1], _text(app, "#scope"))
+            saved.append(())
+            await pilot.pause(_PAINTED)
+
+            gone = (_text(app, "#bookmarks").split(" │ ")[1], _text(app, "#scope"))
+        assert edited == ("1 heals ▶1", "1 running  (heals)")
+        assert gone == ("1 alpha ▶2", "1 running  (proj)")
