@@ -304,6 +304,8 @@ class TestAttaching:
         await link.attach(backlog=lambda: [to_wire(_began("r1"), cast_id=_CAST)])
         probing = asyncio.create_task(link.keep_attached(list, every=0.01))
 
+        await _eventually(lambda: bool(daemon.hub.casts))
+        await _eventually(lambda: bool(daemon.hub.casts[_CAST].rites))
         await asyncio.sleep(0.05)
 
         assert link.attached

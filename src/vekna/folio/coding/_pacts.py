@@ -25,6 +25,10 @@ class CodingOptsError(RitualError):
     pass
 
 
+class ApprovalRejectedError(RitualError):
+    pass
+
+
 _MOVED = frozenset({"session", "key"})
 _MOVED_HINT = "session and key are parameters of coding(), not fields of CodingOpts"
 

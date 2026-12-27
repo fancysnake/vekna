@@ -581,10 +581,10 @@ class TestRitualSources:
 
         lines = capsys.readouterr().out.splitlines()
         assert exit_code == 0
-        assert [line.split()[0] for line in lines if "ping" in line] == [
-            "lib:ping",
-            f"{_SHARED}:ping",
-        ]
+        assert (
+            [line.split()[0] for line in lines if "ping" in line]
+            == ["lib:ping", f"{_SHARED}:ping"]
+        )
 
     # A console script's sys.path[0] is the venv's bin, so the project being
     # cast is on the path of nothing until the loader puts it there.
@@ -648,12 +648,10 @@ class TestRitualSources:
 
         out = capsys.readouterr().out
         assert exit_code == 0
-        assert [line.split()[0] for line in out.splitlines()] == [
-            "countdown",
-            "ping",
-            f"{_SHARED}:countdown",
-            f"{_SHARED}:ping",
-        ]
+        assert (
+            [line.split()[0] for line in out.splitlines()]
+            == ["countdown", "ping", f"{_SHARED}:countdown", f"{_SHARED}:ping"]
+        )
 
     # Across sources the import that trips names only itself, so the collision
     # says where each step was written.
@@ -735,10 +733,10 @@ class TestRitualSources:
         show_code = rituals_show(f"{_SHARED}:ping")
 
         assert list_code == 1
-        assert [line.split()[0] for line in listed.splitlines()] == [
-            f"{_SHARED}:countdown",
-            f"{_SHARED}:ping",
-        ]
+        assert (
+            [line.split()[0] for line in listed.splitlines()]
+            == [f"{_SHARED}:countdown", f"{_SHARED}:ping"]
+        )
         assert show_code == 0
         assert capsys.readouterr().out.startswith(f"{_SHARED}:ping\n")
 

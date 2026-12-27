@@ -212,10 +212,10 @@ class TestServing:
         await writer.drain()
         await _eventually(lambda: len(daemon.messages) == _TWO)
 
-        assert [message.kind for message in daemon.messages] == [
-            "cast_hello",
-            "rite_delta",
-        ]
+        assert (
+            [message.kind for message in daemon.messages]
+            == ["cast_hello", "rite_delta"]
+        )
         await server.close()
 
     @staticmethod
@@ -616,10 +616,10 @@ class TestUncleanExits:
         await writer.drain()
         await _eventually(lambda: len(daemon.messages) == _TWO)
 
-        assert [message.kind for message in daemon.messages] == [
-            "cast_hello",
-            "rite_delta",
-        ]
+        assert (
+            [message.kind for message in daemon.messages]
+            == ["cast_hello", "rite_delta"]
+        )
         assert not daemon.attached
         writer.close()
         await server.close()

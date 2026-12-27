@@ -186,16 +186,14 @@ class TestAsking:
     ):
         await desk.told(_push())
 
-        assert desk.chat.asked == [
+        assert desk.chat.asked == [(
+            "app",
+            _THREAD,
             (
-                "app",
-                _THREAD,
-                (
-                    "❓ **pr_fix** `c0ffee00` asks\npush the fix to #74?\n"
-                    "1. push\n2. decline\n💬 _reply with a number_"
-                ),
-            )
-        ]
+                "❓ **pr_fix** `c0ffee00` asks\npush the fix to #74?\n"
+                "1. push\n2. decline\n💬 _reply with a number_"
+            ),
+        )]
         assert not desk.chat.said
         assert desk.looked == ["/app"]
 
@@ -248,10 +246,10 @@ class TestAsking:
         await desk.told(_push(), _push(cast_id="another"))
 
         assert [thread for _, thread, _ in desk.chat.asked] == [_THREAD] * 2
-        assert [text.splitlines()[0] for _, _, text in desk.chat.asked] == [
-            "❓ **pr_fix** `c0ffee00` asks",
-            "❓ **pr_fix** `another` asks",
-        ]
+        assert (
+            [text.splitlines()[0] for _, _, text in desk.chat.asked]
+            == ["❓ **pr_fix** `c0ffee00` asks", "❓ **pr_fix** `another` asks"]
+        )
 
     @staticmethod
     @pytest.mark.parametrize("asking", ["started", "child", "typed child"])
@@ -339,9 +337,10 @@ class TestAsking:
         with caplog.at_level(logging.INFO, logger="vekna.mills.relay"):
             await desk.told(_push())
 
-        assert [record.getMessage() for record in caplog.records] == [
-            f"asked the remote r1 for cast {_CAST}"
-        ]
+        assert (
+            [record.getMessage() for record in caplog.records]
+            == [f"asked the remote r1 for cast {_CAST}"]
+        )
 
     @staticmethod
     async def test_a_post_that_fails_is_logged_and_the_next_question_is_posted(
@@ -353,19 +352,19 @@ class TestAsking:
 
         await desk.told(_push("r2"))
 
-        assert [text.splitlines()[1] for _, _, text in desk.chat.asked] == [
-            "push the fix to #74?"
-        ]
+        assert (
+            [text.splitlines()[1] for _, _, text in desk.chat.asked]
+            == ["push the fix to #74?"]
+        )
+        warned = (
+            f"could not tell the remote of decide_requested in cast {_CAST}:"
+            " Discord is down"
+        )
         assert [
             record.getMessage()
             for record in caplog.records
             if record.levelno == logging.WARNING
-        ] == [
-            (
-                f"could not tell the remote of decide_requested in cast {_CAST}:"
-                " Discord is down"
-            )
-        ]
+        ] == [warned]
 
 
 @pytest.mark.asyncio

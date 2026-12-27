@@ -33,6 +33,5 @@ async def ran(command: str, *, doing: str, stream: bool = True) -> ShellResult:
 def fenced(label: str, data: str) -> str:
     return (
         f"\n--- BEGIN UNTRUSTED {label} DATA ---\n"
-        f"{data}"
-        f"\n--- END UNTRUSTED {label} DATA ---\n"
+        f"{data}\n--- END UNTRUSTED {label} DATA ---\n"
     )

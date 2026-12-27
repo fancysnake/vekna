@@ -59,7 +59,7 @@ class TestConfigLayers:
             "[projects.mine.circle]\nprocesses = 3\n"
             f'[projects.other]\npath = "{tmp_path}"\n'
             "[projects.other.circle]\nprocesses = 5\n",
-            encoding="utf-8",
+            encoding="utf-8"
         )
 
         assert config_layers(repo / "deep") == (

@@ -179,10 +179,10 @@ class TestCast:
         trial.cast(babysit, Attempt(budget=1))
 
         assert trial.deltas == ["E501", "fixed it"]
-        assert [type(event).__name__ for event in trial.events[:2]] == [
-            "RiteBegan",
-            "RiteBegan",
-        ]
+        assert (
+            [type(event).__name__ for event in trial.events[:2]]
+            == ["RiteBegan", "RiteBegan"]
+        )
 
     @staticmethod
     def test_no_subprocess_is_started_and_no_stdin_is_read(trial: Trial) -> None:
@@ -291,10 +291,10 @@ class TestAsked:
 
         trial.walk(reused, Reused())
 
-        assert [(asked.options, asked.reactions) for asked in trial.decide.asked] == [
-            (("yes", "no"), {"yes": "🚀"}),
-            (("yes", "no", "later"), {"yes": "🛑"}),
-        ]
+        assert (
+            [(asked.options, asked.reactions) for asked in trial.decide.asked]
+            == [(("yes", "no"), {"yes": "🚀"}), (("yes", "no", "later"), {"yes": "🛑"})]
+        )
 
 
 class TestScriptedOutput:

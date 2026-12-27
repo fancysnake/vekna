@@ -1074,9 +1074,8 @@ def _fitting(
         await asyncio.sleep(0)
         return "main"
 
-    async def mark(_: CastSeen) -> str | None:
+    async def mark(_: CastSeen) -> None:
         await asyncio.sleep(0)
-        return None
 
     async def history_after() -> tuple[timedelta, str]:
         await asyncio.sleep(0)
@@ -1203,8 +1202,9 @@ class TestFitting:
 
         async with app.run_test(size=(100, 9)) as pilot:
             await pilot.pause(_SETTLED)
+            await _eventually(pilot, lambda: bool(_shape(app)))
             await pilot.press("f", ":", "g", "enter")
-            await pilot.pause(_PAINTED)
+            await _eventually(pilot, lambda: len(_shape(app)) > 1)
 
             lines = _shape(app)
         assert lines == [

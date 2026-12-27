@@ -941,9 +941,9 @@ class TestLeftBehind:
 
         record = journal.read("c1")
         assert record is not None
-        assert (record.status, record.detail) == (
-            "disconnected",
-            "no end recorded before the daemon stopped",
+        assert (
+            (record.status, record.detail)
+            == ("disconnected", "no end recorded before the daemon stopped")
         )
         assert "ended 1 cast(s) a stopped daemon left with no end recorded" in _said(
             caplog, logging.INFO
@@ -1600,8 +1600,11 @@ _ASKER = textwrap.dedent("""
     async def asker(_: NoComponents) -> Ask:
         return Ask()
     """)
-# A spawned cast is a fresh interpreter importing pydantic and the lexicon.
-_SPAWN_PATIENCE = 3000
+# A spawned cast is a fresh interpreter importing pydantic, the lexicon and the
+# Claude SDK, which alone takes seconds; a worktree cast spawns twice, once to
+# learn it needs a tree and once in it. A guard against a hang, not a speed
+# check.
+_SPAWN_PATIENCE = 9000
 _FLUSHED = "<flushed>"
 
 
@@ -2425,9 +2428,10 @@ class TestRoom:
             "1 of 1 casts are running on this machine: queue it with"
             " `vekna cast --queue hold_one`, or wait for one to end\n"
         )
-        assert [run.hello.cast_id for run in _runs(queue_rituals / "runs")] == [
-            "holder"
-        ]
+        assert (
+            [run.hello.cast_id for run in _runs(queue_rituals / "runs")]
+            == ["holder"]
+        )
 
     @staticmethod
     async def test_a_resumed_cast_refused_is_told_only_to_wait(

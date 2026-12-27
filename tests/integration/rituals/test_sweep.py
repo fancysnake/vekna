@@ -33,10 +33,10 @@ class TestSweep:
             )
         )
         assert trial.shell.commands == [_LIST]
-        assert [cast.components for cast in trial.queue.enqueued] == [
-            CiWatch(pull_request=7),
-            CiWatch(pull_request=9),
-        ]
+        assert (
+            [cast.components for cast in trial.queue.enqueued]
+            == [CiWatch(pull_request=7), CiWatch(pull_request=9)]
+        )
         assert trial.queue.rituals == ["ci_watch", "ci_watch"]
 
     @staticmethod
@@ -48,9 +48,10 @@ class TestSweep:
         transition = trial.walk(fan_out, Sweep(base_branch="main"))
 
         assert transition == Done(Swept(queued=[Queued(pull_request=7, cast_id="c1")]))
-        assert [cast.components for cast in trial.queue.enqueued] == [
-            CiWatch(pull_request=7)
-        ]
+        assert (
+            [cast.components for cast in trial.queue.enqueued]
+            == [CiWatch(pull_request=7)]
+        )
 
     @staticmethod
     def test_forks_do_not_use_up_max_prs(trial: Trial) -> None:
