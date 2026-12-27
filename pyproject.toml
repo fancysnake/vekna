@@ -624,11 +624,10 @@ preview = true
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "COM812",                                              # Trailing comma missing
-    "CPY",                                                 # Missing copyright notice at top of file
-    "D1",                                                  # Missing docstring
-    "PLC2701",                                             # Private name import
-    "implicit-string-concatenation-in-collection-literal", # Conflicts with black
+    "COM812",  # Trailing comma missing
+    "CPY",     # Missing copyright notice at top of file
+    "D1",      # Missing docstring
+    "PLC2701", # Private name import
 ]
 
 [tool.ruff.lint.per-file-ignores]

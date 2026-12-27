@@ -354,12 +354,13 @@ class TestDiscord:
             await _eventually(lambda: bool(_said(caplog, logging.ERROR)))
             unplugged = _surfaces(log)
 
-        assert unplugged == ["attached", "detached"]
-        assert chat.closed
-        assert _said(caplog, logging.ERROR).splitlines() == [
+        said = (
             "Discord is off until its config changes or the daemon restarts:"
             " RemoteError('the connection ended')"
-        ]
+        )
+        assert unplugged == ["attached", "detached"]
+        assert chat.closed
+        assert _said(caplog, logging.ERROR).splitlines() == [said]
 
     @staticmethod
     @pytest.mark.usefixtures("discord_config")
@@ -378,9 +379,10 @@ class TestDiscord:
             assert await alive(socket_path)
             unplugged = _surfaces(log)
 
-        assert unplugged == ["attached", "detached"]
-        start.assert_awaited_once_with("s3cret")
-        assert _said(caplog, logging.ERROR).splitlines() == [
+        said = (
             "Discord is off until its config changes or the daemon restarts:"
             " RemoteError('Improper token has been passed.')"
-        ]
+        )
+        assert unplugged == ["attached", "detached"]
+        start.assert_awaited_once_with("s3cret")
+        assert _said(caplog, logging.ERROR).splitlines() == [said]
