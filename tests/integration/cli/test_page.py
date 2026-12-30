@@ -4,7 +4,8 @@ from typing import cast
 
 import pytest
 
-from vekna.gates.cli.page import NO_CAST, cast_output, head
+from vekna.gates.cli.page import NO_CAST, head
+from vekna.mills.book.lines import cast_output
 from vekna.pacts.casts import CastView, Counts, Entry, Kind, RiteView
 from vekna.wire import CastHello, RiteStarted
 

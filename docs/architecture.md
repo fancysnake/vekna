@@ -116,6 +116,8 @@ submodules cooperate.
       words.py    # a cast in words — status, clock, tally
       streaks.py  # casts that ended alike, as one line
       contents.py # the book's contents: project › ritual › cast › rite, folds
+      lines.py    # a contents line and a cast's output in words, each piece
+                  # with the look a surface colours
     debug.py     # one Routed, one line
   links/
     socket_server.py  # the Unix socket, and Serving, which closes it whole
@@ -129,6 +131,10 @@ submodules cooperate.
       dashboard.py # what the keys do — over the two protocols, nothing else
       page.py     # what a contents line reads as, and its page in full
       tui.py      # the Textual window: contents, page, takeover
+    web/
+      app.py      # `vekna web`: the page's server, its live socket, and the
+                  # check that a request names this machine
+      page.py     # the page itself, and a line and a cast as markup
   edges/
     pytest_plugin.py  # the pytest11 entry point: one `trial` fixture
   inits/

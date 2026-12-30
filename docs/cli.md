@@ -668,6 +668,35 @@ A tree holds only what git tracks. A `.vekna.toml` or `rituals.py` kept out of
 git is not there, and a cast in the tree will not find its rituals. A
 `worktree=True` ritual typed as `vekna cast` runs where it was typed.
 
+## `vekna web`
+
+Serves the running casts as a page in a browser, on this machine alone. It is
+one more surface on the daemon, and starts the daemon when none is listening.
+
+```bash
+vekna web
+vekna web --port 9000
+```
+
+Prints the address, `http://127.0.0.1:8642` unless `--port` names another
+port, and serves until `ctrl+c` or until the daemon ends. A port that is taken
+is an error that names the port; `vekna web` picks no other port by itself.
+
+The left side is the contents: project, then ritual, then cast, then rite, as
+the window draws them. The right side is the open cast: its rites in order, a
+question it waits on, and the newest 500 lines of its output. A click on a
+line, or `enter` on it, opens that line. The page opens on the first cast and
+follows the casts as they run.
+
+The page only shows. A question is answered in a terminal, and no cast is
+started, cancelled or taken over from the page. Closing the tab or ending
+`vekna web` leaves every cast running.
+
+The page answers only a request that names this machine: `127.0.0.1`,
+`localhost` or `::1`. It refuses a request another site's page sends. To read
+it from another device, forward the port, for example with `ssh -L
+8642:127.0.0.1:8642 <this machine>`, and open `http://localhost:8642` there.
+
 ## `vekna altar`
 
 Tends the pooled worktrees of the project it is typed in. Bare `vekna altar`

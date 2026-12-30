@@ -75,3 +75,10 @@
 - `mutmut show` on a survivor a CI log names fails with `Could not find
   mutant` while `mutants/` is from an older tree. `mutmut run
   'vekna.mills.book.bookmarks.*'` regenerates it for that module alone.
+- A test that stopped the daemon while a page held the live socket open hung:
+  aiohttp's runner waits for open requests before it ends, and a websocket
+  handler never returns by itself. Closing every open socket in `on_shutdown`
+  ended it.
+- aiohttp's `WSMessage`, which `async for message in socket` and
+  `socket.receive()` hand back, has `Any` in it, and strict mypy refuses it on
+  sight. `socket.receive_str()` is typed.

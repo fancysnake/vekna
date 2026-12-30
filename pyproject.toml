@@ -44,6 +44,7 @@ dependencies = [
     "typing-extensions (>=4.16,<5.0)",
     "textual (>=8.2.8,<9.0.0)",
     "discord.py (>=2.6,<3.0)",
+    "aiohttp (>=3.14,<4.0)",
 ]
 
 [project.urls]
