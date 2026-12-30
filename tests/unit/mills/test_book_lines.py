@@ -51,6 +51,7 @@ class TestLine:
         pieces = line(_cast_line(contents([view], _READING, NOW)), NOW)
 
         assert pieces[0] == Piece("⏸", "asks")
+        assert pieces[2] == Piece("@now", "asks")
         assert pieces[-1] == Piece("  asks", "asks")
 
     @staticmethod
@@ -72,6 +73,30 @@ class TestLine:
         assert pieces[0] == Piece("✗", "failed")
         assert pieces[2] == Piece("name-r1")
         assert pieces[-1] == Piece("  " + ("boom " * 20)[:31] + "…", "failed")
+
+    @staticmethod
+    def test_a_rite_says_its_glyph_name_summary_and_how_long_it_has_run():
+        view = cast_view()
+        rite = add_rite(view, "r1")
+        rite.started.summary = "args"
+
+        assert line(rite_tree(view)[0], NOW) == [
+            Piece("▶", "running"),
+            Piece(" "),
+            Piece("name-r1"),
+            Piece("  args", "dim"),
+            Piece("  5m00s", "dim"),
+        ]
+
+    @staticmethod
+    def test_the_error_of_a_rite_in_a_cast_marked_seen_is_dim():
+        view = cast_view(status="error")
+        view.ended = CastGoodbye(cast_id="c1", status="error", seen=True)
+        rite = add_rite(view, "r1", status="error")
+        assert rite.finished is not None
+        rite.finished.error = "boom"
+
+        assert line(rite_tree(view)[0], NOW)[-1] == Piece("  boom", "dim")
 
     @staticmethod
     def test_a_medium_rite_has_its_own_look_and_an_asking_one_says_so():
@@ -104,6 +129,30 @@ class TestLine:
             Piece("▸ "),
             Piece("finished", "dim"),
         ]
+
+    @staticmethod
+    def test_a_day_is_bold_and_any_other_group_is_plain_and_only_a_project_marks_here():
+        day = Entry(key="day:x", kind="day", name="today", counts=Counts())
+        ritual = Entry(key="ritual:x", kind="ritual", name="nap", counts=Counts())
+        other = Entry(
+            key="project:x", kind="project", name="x", counts=Counts(), project="/a"
+        )
+
+        assert line(day, NOW) == [Piece("today", "bold")]
+        assert line(ritual, NOW) == [Piece("nap")]
+        assert line(other, NOW, here="/b") == [Piece("x", "bold")]
+
+    @staticmethod
+    def test_only_a_fold_that_is_not_a_cast_counts_what_is_under_it():
+        counts = Counts({"running": 1})
+        day = Entry(key="day:x", kind="day", name="today", counts=counts)
+        cast = Entry(
+            key="cast:c1", kind="cast", name="", counts=counts, view=cast_view()
+        )
+
+        assert _said(line(day, NOW)) == "today"
+        assert _said(line(replace(day, folded=True), NOW)) == "▸ today (1 running)"
+        assert "(" not in _said(line(replace(cast, folded=True), NOW))
 
     @staticmethod
     def test_a_line_that_stands_for_more_rites_is_an_ellipsis():
@@ -184,6 +233,15 @@ class TestOutput:
         )
 
         assert output(entry) == ["under"]
+
+    @staticmethod
+    def test_why_a_cast_ended_does_not_follow_what_one_rite_wrote():
+        view = cast_view(status="error")
+        view.ended = CastGoodbye(cast_id="c1", status="error", detail="it broke")
+        picked = add_rite(view, "r1")
+        picked.lines.append((False, "one"))
+
+        assert cast_output(view, picked) == ["one"]
 
     @staticmethod
     def test_why_a_cast_ended_follows_what_it_wrote():
