@@ -11,6 +11,8 @@ when.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-28
+
 ### Added
 
 - **`vekna web`** serves the running casts as a page in a browser: the
@@ -23,7 +25,7 @@ when.
   agent and asks the operator about its answer, on every surface. `approve`
   returns the answer, `reject` raises `ApprovalRejectedError`, and any other
   reply goes back to the agent in the same session, whose next answer is asked
-  about.
+  about. `ritual-scribe` teaches it.
 - **Tabs in the window**: a bar over the right page holds a tab for every
   project together, and one for each project with a cast that runs, is queued,
   asks, or failed and is not marked seen. The project the window opened in and
@@ -57,20 +59,21 @@ when.
 
 - **The window no longer draws the daemon's replay as it comes**: a daemon
   that holds many casts takes seconds to replay them, and the window drew each
-  one start and end, with tabs that came and went. The daemon now marks where
+  one start and end, with tabs that came and went. The daemon marks where
   its replay begins and ends. The window says how many casts it has so far,
-  and draws once, when the replay has ended. It reads the journal after that,
-  which made the replay several times slower. A daemon from before this
-  release marks nothing, and the window waits for it as before.
+  and draws once, when the replay has ended. The window reads the journal
+  only after the replay has ended. Reading it during the replay made the
+  replay several times slower. A daemon from before this release marks
+  nothing, and the window waits for it as before.
 - **A window on a daemon left up for days shows its casts at once.** The
   daemon held every cast it had heard and sent a new window all of them, so
   the window stayed empty or flashed one old cast after another as running.
-  The daemon now holds `[circle] kept_casts` ended casts and forgets the
+  The daemon holds `[circle] kept_casts` ended casts and forgets the
   oldest past that. It keeps a failure until you mark it seen.
 - **A cast that awaits a child whose ending the disk lost no longer waits
   forever.** When the journal could not write a cast's ending, the daemon
   still forgot the cast once enough newer casts ended, and a parent that
-  awaited it later read a record that said `running`. The daemon now keeps
+  awaited it later read a record that said `running`. The daemon keeps
   such a cast until it stops.
 
 ## [3.3.0] - 2026-11-29
@@ -1396,7 +1399,8 @@ describes code that still exists.
 [semantic versioning]: https://semver.org/spec/v2.0.0.html
 
 <!-- Versions -->
-[unreleased]: https://github.com/fancysnake/vekna/compare/v3.3.0...HEAD
+[unreleased]: https://github.com/fancysnake/vekna/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/fancysnake/vekna/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/fancysnake/vekna/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/fancysnake/vekna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/fancysnake/vekna/compare/v3.0.0...v3.1.0
