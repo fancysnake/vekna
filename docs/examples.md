@@ -46,8 +46,9 @@ with a rule per layer: uncovered lines in `gates` want an integration test,
 uncovered lines in `mills` want a unit test, and dead code is a question for
 you rather than a thing to test.
 
-Its agent runs with `gate_tools=["Bash"]`, so every command it wants to
-run is put to you first.
+Its agent runs with `gate_tools=["Bash"]`, so each `Bash` call is put to you
+first. The gate does not cover file edits: the agent writes test files without
+asking, and the next coverage run executes them.
 
 **Credentials:** none.
 

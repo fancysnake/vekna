@@ -54,7 +54,9 @@ Small, and stated:
   `allowed_tools` list denies everything outside it without stopping to ask.
   That is how you get a genuinely read-only agent — the list doing the work,
   not the mode: `dontAsk` denies what is not on it and grants what is, so one
-  write-capable tool in there is a write-capable agent.
+  write-capable tool in there is a write-capable agent. A gate on `Bash` alone
+  does not decide what runs: the agent still writes files without asking, and
+  a later step that runs the test suite executes them.
 - A `decide` never defaults and never times out. Nothing in a cast answers a
   question on your behalf.
 - Step budgets. `max_steps` bounds the trampoline, so a ritual that loops

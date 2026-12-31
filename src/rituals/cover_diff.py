@@ -82,8 +82,9 @@ async def measure(state: Uncovered) -> WriteTests | Done[CoverReport]:
 async def write_tests(state: WriteTests) -> Uncovered:
     # The report names the uncovered lines, so the agent gets the failure
     # rather than a description of it.
-    # Every command the agent runs is put to you first: without `gate_tools`
-    # the call defaults to bypassPermissions, which is a lot of trust to hand
-    # an agent whose brief is "make the coverage number go up".
+    # Each Bash call is put to you first: without `gate_tools` the call
+    # defaults to bypassPermissions, which is a lot of trust to hand an agent
+    # whose brief is "make the coverage number go up". Write and Edit are not
+    # gated, and `measure` runs the tests the agent wrote.
     await coding(_FIX_UNCOVERED + state.report, opts=CodingOpts(gate_tools=["Bash"]))
     return Uncovered(budget=state.budget - 1)
