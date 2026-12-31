@@ -55,9 +55,10 @@ when.
   that holds many casts takes seconds to replay them, and the window drew each
   one start and end, with tabs that came and went. The daemon marks where
   its replay begins and ends. The window says how many casts it has so far,
-  and draws once, when the replay has ended. It reads the journal after that,
-  which made the replay several times slower. A daemon from before this
-  release marks nothing, and the window waits for it as before.
+  and draws once, when the replay has ended. The window reads the journal
+  only after the replay has ended. Reading it during the replay made the
+  replay several times slower. A daemon from before this release marks
+  nothing, and the window waits for it as before.
 - **A window on a daemon left up for days shows its casts at once.** The
   daemon held every cast it had heard and sent a new window all of them, so
   the window stayed empty or flashed one old cast after another as running.
