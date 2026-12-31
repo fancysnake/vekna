@@ -15,6 +15,12 @@ when.
 
 ### Added
 
+- **`vekna web`** serves the running casts as a page in a browser: the
+  contents on the left, and on the right the open cast with its rites, a
+  question it waits on and its newest output, live. The page only shows; it
+  answers nothing and starts nothing. It is served on `127.0.0.1` alone, on
+  port `8642` unless `--port` names another, and refuses a request that does
+  not name this machine or that another site's page sends.
 - **`approved`** in `vekna.folio.coding` is an approval gate. It runs the
   agent and asks the operator about its answer, on every surface. `approve`
   returns the answer, `reject` raises `ApprovalRejectedError`, and any other

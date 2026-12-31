@@ -17,6 +17,7 @@ from vekna.gates.cli.commands import tended
 from vekna.gates.cli.dashboard import Dashboard
 from vekna.gates.cli.screen import listing, recorded
 from vekna.gates.cli.tui import Opened, Outside, ToDaemon, VeknaApp
+from vekna.gates.web.app import serve as serve_web
 from vekna.inits.daemon import CLI_MODULE, serve_daemon, stop_daemon, summon
 from vekna.links.circle_config import MACHINE_KEYS, circle_problems
 from vekna.links.discord_config import DISCORD_KEYS, discord_problems
@@ -76,6 +77,7 @@ _CAST_CONTEXT: dict[str, bool] = {
 }
 _Reply = TypeVar("_Reply")
 _RUNTIME = "vekna.lexicon._inits"
+_WEB_PORT = 8642
 _RESUME = "--resume"
 _UNATTENDED = "--unattended"
 _NO_FOLLOW = "--no-follow"
@@ -538,6 +540,63 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
     return 0
 
 
+def _unchanged() -> None:
+    pass
+
+
+def _say(text: str) -> None:
+    click.echo(text)
+
+
+def _unserved(port: int, error: OSError) -> str:
+    why = os.strerror(error.errno) if error.errno else str(error)
+    return f"port {port} will not open: {why}; pass another --port"
+
+
+# The same window as a page in a browser, on this machine alone: one more
+# surface on the daemon, which goes on when the page or this command ends.
+async def web_window(*, port: int) -> int:
+    hub = Hub()
+    line = await _opened(opening=SurfaceHello(), debug=False)
+    after, ignored = history_after(Path.cwd())
+    for note in (line.note, ignored):
+        if note:
+            _say(note)
+    serving = asyncio.create_task(
+        serve_web(casts=hub, port=port, after=after, said=_say)
+    )
+    listening = asyncio.create_task(
+        _listen(line, hub=hub, say=_say, changed=_unchanged)
+    )
+    try:
+        done, _ = await asyncio.wait(
+            {serving, listening}, return_when=asyncio.FIRST_COMPLETED
+        )
+        for ended in done:
+            ended.result()
+    except OSError as error:
+        raise click.ClickException(_unserved(port, error)) from error
+    finally:
+        serving.cancel()
+        listening.cancel()
+        await asyncio.gather(serving, listening, return_exceptions=True)
+        await line.close()
+    click.echo(_DAEMON_ENDED)
+    return 0
+
+
+@click.command("web", help="Show the running casts on a page in a browser.")
+@click.option(
+    "--port",
+    type=click.IntRange(1, 65535),
+    default=_WEB_PORT,
+    show_default=True,
+    help="The port the page is served on, on this machine alone.",
+)
+def _web(*, port: int) -> None:
+    raise SystemExit(asyncio.run(web_window(port=port)))
+
+
 # Forked off and given a session of its own before the loop exists: the
 # terminal that started it closing — and the hangup that comes with it — reaches
 # the window and not the daemon, and the launcher's exit is what tells `vekna`
@@ -811,6 +870,7 @@ def init_command() -> Group:
     vekna.add_command(_audit)
     vekna.add_command(_log)
     vekna.add_command(_cats)
+    vekna.add_command(_web)
     vekna.add_command(_serve)
     vekna.add_command(_stop)
     vekna.add_command(_service)

@@ -7,58 +7,47 @@ from rich.text import Text
 from textual.content import Content
 
 from vekna.mills.book.contents import rite_tree, walked
+from vekna.mills.book.lines import (
+    Look,
+    Piece,
+    asked,
+    cast_glyph,
+    cast_output,
+    count_look,
+    ended_said,
+    glyph,
+    line,
+    took,
+)
 from vekna.mills.book.words import (
     began,
     carried,
-    clipped,
-    clock,
     counted,
     elapsed,
     ended,
-    given,
     labelled,
-    live,
     printable,
     tallied,
     top_prompt,
     word,
 )
-from vekna.pacts.casts import (
-    Bookmark,
-    CastView,
-    Counts,
-    Entry,
-    Prompt,
-    RiteStatus,
-    RiteView,
-    Word,
-    named,
-)
-from vekna.wire import SHORT_ID, CastHello, allowed_answers
+from vekna.pacts.casts import Bookmark, CastView, Counts, Entry, Prompt, RiteView, named
+from vekna.wire import SHORT_ID, CastHello
 
-# A tree row holds the first line of an error, cut to this: the whole of it is
-# on the right page, where it wraps.
-_ERROR = 32
-# The glyph and its colour carry the status; a waiting cast is the loudest
-# thing on screen because it is the one that cannot go on without the operator.
-_CAST_LOOK: dict[Word, Text] = {
-    "queued": Text("…", "dim"),
-    "running": Text("▶", "cyan"),
-    "waiting": Text("⏸", "bold yellow"),
-    "on child": Text("◷", "blue"),
-    "recovering": Text("↻", "yellow"),
-    "done": Text("✓", "green"),
-    "failed": Text("✗", "red"),
-    "aborted": Text("⚠", "red"),
+# What each look of a piece is in a terminal.
+_STYLE: dict[Look, str] = {
+    "plain": "",
+    "dim": "dim",
+    "bold": "bold",
+    "medium": "italic",
+    "asks": "bold yellow",
+    "running": "cyan",
+    "child": "blue",
+    "recovering": "yellow",
+    "done": "green",
+    "failed": "red",
+    "alarm": "bold red",
 }
-_RITE_LOOK: dict[RiteStatus, Text] = {
-    "running": Text("▶", "cyan"),
-    "ok": Text("✓", "green"),
-    "reported": Text("✗", "red"),
-    "error": Text("✗", "red"),
-    "cancelled": Text("⊘", "dim"),
-}
-_HERE = "◆"
 _ASKS = "bold yellow"
 _ALL = "all"
 _TAB_KEYS = "`123456789"
@@ -69,17 +58,12 @@ NO_CAST = "no cast here — c starts one"
 LEAVES = "esc leaves"
 
 
-# A cast marked seen keeps its glyphs and loses their colour.
-def _look(view: CastView, look: Text) -> Text:
-    return Text(look.plain, "dim") if view.seen else look.copy()
+def _styled(pieces: Sequence[Piece]) -> Text:
+    return Text.assemble(*((piece.text, _STYLE[piece.look]) for piece in pieces))
 
 
 def _cast_glyph(view: CastView) -> Text:
-    return _look(view, _CAST_LOOK[word(view)])
-
-
-def _error_style(view: CastView) -> str:
-    return "dim" if view.seen else "red"
+    return _styled([cast_glyph(view)])
 
 
 def where(root: str) -> str:
@@ -92,26 +76,6 @@ def holder(view: CastView, prompt: Prompt, mine: set[str]) -> str:
     if prompt.claim_id is None:
         return "asked at its terminal" if not view.hello.wired else "open"
     return "taken over here" if prompt.claim_id in mine else "claimed elsewhere"
-
-
-# What still happens under a fold, in the words and the order of the bottom
-# line, each count in the colour of its glyph. A cast that waits or failed is
-# what the operator acts on, so it is bold.
-def tally(counts: Counts) -> Text:
-    if not (shown := tallied(counts)):
-        return Text()
-    text = Text(" (", "dim")
-    for index, (count, said) in enumerate(shown):
-        if index:
-            text.append(", ", "dim")
-        text.append(f"{count} {said}", _count_style(said))
-    text.append(")", "dim")
-    return text
-
-
-def _count_style(said: Word) -> str:
-    style = str(_CAST_LOOK[said].style)
-    return f"bold {style}" if said in {"failed", "aborted"} else style
 
 
 # The tabs in one line, each after the key that turns to it, which the first
@@ -131,83 +95,16 @@ def ribbons(marks: Sequence[Bookmark], on: str | None) -> Content:
         if mark is not None and mark.ritual:
             parts.append((f"{mark.ritual} ", f"dim{rest}"))
         parts += [
-            (f"{_CAST_LOOK[said].plain}{count} ", _count_style(said) + rest)
+            (f"{glyph(said)}{count} ", _STYLE[count_look(said)] + rest)
             for count, said in tallied(mark.counts if mark else Counts())
         ]
     return Content.assemble(*parts)
 
 
-# A cast line says when it began, in the history view when it ended.
-# `here` is the project a ritual started from the window runs in, marked among
-# every project; none while the window shows that project alone.
 def line_text(
     entry: Entry, now: datetime, *, history: bool = False, here: str | None = None
 ) -> Text:
-    view, rite = entry.view, entry.rite
-    if rite is not None and view is not None:
-        text = _rite_label(view, rite, now)
-    elif entry.kind == "more":
-        text = Text("…", "dim")
-    elif view is not None:
-        text = _cast_label(view, now=now, history=history)
-        if len(entry.streak) > 1:
-            text.append(f"  x{len(entry.streak)}", "dim")
-    else:
-        text = Text(entry.name, "bold" if entry.kind in {"project", "day"} else "")
-        if entry.kind == "finished":
-            text.stylize("dim")
-        if entry.kind == "project" and entry.project == here:
-            text.append(f" {_HERE}")
-    # A cast's own glyph already says what its fold would.
-    if (entry.folded and entry.kind != "cast") or entry.kind == "project":
-        text.append_text(tally(entry.counts))
-    # The tree gives an arrow only to a line with lines under it, which a
-    # fold has none of, so the fold says so itself.
-    if entry.folded:
-        text = Text("▸ ") + text
-    return text
-
-
-def _ended_said(view: CastView) -> str:
-    return f"{ended(view).astimezone():%H:%M}  {view.hello.ritual}"
-
-
-def _cast_label(view: CastView, *, now: datetime, history: bool) -> Text:
-    said = _ended_said(view) if history else began(view, now)
-    text = Text.assemble(
-        _cast_glyph(view),
-        " ",
-        (said, _ASKS if view.waiting else ""),
-        (f"  {view.hello.cast_id[:SHORT_ID]}", "dim"),
-    )
-    if view.waiting:
-        # The glyph says the status; `asks` marks a line with the question.
-        text.append("  asks", _ASKS)
-    return text
-
-
-def _took(view: CastView, rite: RiteView, now: datetime) -> str:
-    until = view.rite_finished_at(rite) or now
-    return clock((until - rite.started.started_at).total_seconds())
-
-
-def _rite_label(view: CastView, rite: RiteView, now: datetime) -> Text:
-    medium = "italic" if rite.started.category == "medium" else ""
-    text = Text.assemble(
-        _look(view, _RITE_LOOK[view.rite_status(rite)]),
-        " ",
-        (rite.started.name, medium),
-        (given(rite), "dim"),
-        (f"  {_took(view, rite, now)}", "dim"),
-    )
-    if rite.error is not None:
-        text.append(f"  {clipped(printable(rite.error), _ERROR)}", _error_style(view))
-    if any(
-        prompt.request.rite_id == rite.started.rite_id
-        for prompt in view.waiting.values()
-    ):
-        text.append("  asks", _ASKS)
-    return text
+    return _styled(line(entry, now, history=history, here=here))
 
 
 def _flags(hello: CastHello) -> str:
@@ -284,7 +181,7 @@ def _day_head(entry: Entry, now: datetime) -> Text:
     for view in entry.views:
         text.append("\n")
         text.append_text(_cast_glyph(view))
-        text.append(f" {_ended_said(view)}  {view.hello.cast_id[:SHORT_ID]}  ")
+        text.append(f" {ended_said(view)}  {view.hello.cast_id[:SHORT_ID]}  ")
         text.append(f"{word(view):<10} {elapsed(view, now):>7}  ", "dim")
         text.append(_flags(view.hello))
     return text
@@ -315,7 +212,7 @@ def _cast_head(view: CastView, branches: dict[str, str | None], now: datetime) -
 def _rite_head(view: CastView, rite: RiteView, now: datetime) -> Text:
     text = Text.assemble(
         (rite.started.name, "bold"),
-        f"  {view.rite_status(rite)}  {_took(view, rite, now)}",
+        f"  {view.rite_status(rite)}  {took(view, rite, now)}",
     )
     if rite.started.summary:
         text.append(f"\n{printable(rite.started.summary)}")
@@ -324,50 +221,12 @@ def _rite_head(view: CastView, rite: RiteView, now: datetime) -> Text:
     return text
 
 
-# The right page's output: what the rite under the cursor and every rite under
-# it wrote, or for a cast what all its rites wrote, in the order they began.
-# Why a cast ended follows it.
-def output(entry: Entry | None) -> list[str]:
-    if entry is None or entry.view is None:
-        return []
-    return cast_output(entry.view, entry.rite)
-
-
-# The same for a cast on its own: `picked` is the rite chosen under it, if any.
-def cast_output(view: CastView, picked: RiteView | None = None) -> list[str]:
-    wrote = [rite for rite in view.rites.values() if rite.deltas]
-    if picked is not None:
-        wrote = [rite for rite in wrote if _within(view, rite, picked)]
-    said: list[str] = []
-    for rite in wrote:
-        # One rite's output needs no name over it: the line picked says it.
-        if len(wrote) > 1:
-            said.append(f"── {rite.started.name}{given(rite)}")
-        said += rite.deltas
-    if picked is None and view.detail and not live(view):
-        said += ["", *view.detail.splitlines()]
-    return [printable(line) for line in said]
-
-
 # The output of a cast taken over ends with the question the answer line
 # answers: the oldest one open.
 def taken_output(view: CastView, mine: set[str]) -> list[str]:
     lines = cast_output(view)
     if (prompt := top_prompt(view)) is None:
         return lines
-    request = prompt.request
-    asked = printable(request.prompt).splitlines() or [""]
-    allowed = allowed_answers(options=request.options, free=request.free)
-    takes = " | ".join(allowed) if allowed is not None else "any answer"
-    if prompt.claim_id is not None and prompt.claim_id not in mine:
-        takes += " · claimed elsewhere"
-    return [
-        *lines,
-        f"? {asked[0]}",
-        *(f"  {more}" for more in asked[1:]),
-        f"    {takes}",
-    ]
-
-
-def _within(view: CastView, rite: RiteView, picked: RiteView) -> bool:
-    return rite is picked or any(above is picked for above in view.ancestors(rite))
+    elsewhere = prompt.claim_id is not None and prompt.claim_id not in mine
+    note = " · claimed elsewhere" if elsewhere else ""
+    return [*lines, *asked(prompt.request, note)]

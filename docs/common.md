@@ -376,6 +376,7 @@ vekna rituals list                            # defined rituals + their Componen
 vekna rituals show <ritual>                   # Component schema + inferred step graph
 vekna audit                                   # check the config: errors, each setting's layer, what sets nothing
 vekna                                         # this project's dashboard; starts the daemon if none
+vekna web [--port N]                          # the running casts as a page in a browser, on this machine alone
 vekna stop                                    # end the daemon; running casts rejoin the next
 vekna service enable|start|stop|restart|disable  # run the daemon as a systemd user service
 vekna version                                 # this vekna's version, and the running daemon's
