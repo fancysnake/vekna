@@ -75,3 +75,8 @@
 - `mutmut show` on a survivor a CI log names fails with `Could not find
   mutant` while `mutants/` is from an older tree. `mutmut run
   'vekna.mills.book.bookmarks.*'` regenerates it for that module alone.
+- A two-line signal from the circle to the hub hit a lint limit in each place
+  it could live: `Hub` is at 20 public methods and 7 attributes, `Circle` at 5
+  parameters and 7 attributes, `CastView` at 7 attributes, `_serving` at 15
+  locals. Each showed only in a four-minute `fullcheck`; `mise run lint:py`
+  on its own would have said so in seconds.

@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import groupby
 from operator import itemgetter
@@ -101,6 +101,10 @@ def _unrouted(_: Routed) -> None:
     pass
 
 
+def _none_held() -> Collection[str]:
+    return ()
+
+
 def _unjournalled(_: CastMessage) -> None:
     pass
 
@@ -115,6 +119,11 @@ class _Keeping:
     # The ended casts whose goodbye the journal could not close: the run
     # record may still say `running`, so the view alone knows how they ended.
     endings_lost: set[str] = field(default_factory=set)
+    # The casts whose process the circle has not seen out: a tree left blocked
+    # is said after the goodbye, and dropped if the view is gone by then.
+    # shortcut: read, never told, so a cast let go is forgotten at the next
+    # ending, not at once; the circle tells the hub if that view ever costs.
+    held: Callable[[], Collection[str]] = _none_held
 
 
 # The daemon's whole model of what is happening. It holds views, not frames: a
@@ -130,8 +139,9 @@ class Hub(CastBoard, Routes):
         on_routed: Callable[[Routed], None] = _unrouted,
         on_journal: Callable[[CastMessage], None] = _unjournalled,
         kept: int | None = None,
+        held: Callable[[], Collection[str]] = _none_held,
     ) -> None:
-        self._keeping = _Keeping(kept=kept)
+        self._keeping = _Keeping(kept=kept, held=held)
         self._casts: dict[str, CastView] = {}
         self._surfaces: list[Surface] = []
         # The connection each cast is on, which is how the daemon writes back to
@@ -325,16 +335,21 @@ class Hub(CastBoard, Routes):
     # The oldest ended casts past the number kept go; the journal still has
     # them. Run whenever a cast becomes forgettable: it ends, its failure is
     # marked seen, its blocked tree is freed, or the cast awaiting it stops.
-    # A cast another still awaits stays, and so does one whose ending the
-    # journal lost, until the daemon stops: the view is the only place that
-    # knows how it ended, and a cast that awaits it later reads it here.
+    # A cast another still awaits stays, and so does one the circle has not
+    # seen out. One whose ending the journal lost stays until the daemon
+    # stops: the view is the only place that knows how it ended, and a cast
+    # that awaits it later reads it here.
     def _forget(self) -> None:
         if (kept := self._keeping.kept) is None:
             return
-        held = self._keeping.endings_lost | {
-            request.child
-            for view in self._casts.values()
-            for request in view.on_children.values()
+        held = {
+            *self._keeping.held(),
+            *self._keeping.endings_lost,
+            *(
+                request.child
+                for view in self._casts.values()
+                for request in view.on_children.values()
+            ),
         }
         past = [
             cast_id
