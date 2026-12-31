@@ -324,6 +324,10 @@ A value that does not read is named in the window's note line and passed over.
 An open window reads `history_after` again every few seconds, and its note line
 says when the value changed.
 
+`[[window.bookmarks]]` in `~/.config/vekna/config.toml` saves a tab that shows
+the casts of some projects, some rituals, or both, whatever runs.
+[Keep a bookmark](tui.md#keep-a-bookmark) has the keys and the rules.
+
 | Key | Does |
 | --- | --- |
 | `H` | the history view, or the tree view again |

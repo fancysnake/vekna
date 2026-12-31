@@ -31,6 +31,7 @@ from vekna.pacts.casts import (
     Prompt,
     RiteStatus,
     RiteView,
+    Saved,
     Word,
     named,
 )
@@ -115,16 +116,16 @@ def _count_style(said: Word) -> str:
 
 
 # The tabs in one line, each after the key that turns to it, which the first
-# ten have: every project, then each bookmark as the project, the ritual of its
-# one cast, and each count of its casts behind the glyph a cast line has. `on`
-# is the project the window shows, whose tab is the filled one; none fills the
-# first.
-def ribbons(marks: Sequence[Bookmark], on: str | None) -> Content:
+# ten have: every project, then each bookmark as its own name when the operator
+# saved it, else as the project, the ritual of its one cast, and each count of
+# its casts behind the glyph a cast line has. `on` is what the window is on,
+# whose tab is the filled one; none fills the first.
+def ribbons(marks: Sequence[Bookmark], on: Saved | str | None) -> Content:
     parts: list[tuple[str, str]] = []
     for at, mark in enumerate((None, *marks)):
-        chosen = (mark.project if mark else None) == on
+        chosen = (mark.shows if mark else None) == on
         rest = _TAB_ON_REST if chosen else ""
-        name = named(mark.project) if mark else _ALL
+        name = _tab_name(mark)
         key = f" {_TAB_KEYS[at : at + 1]}".rstrip()
         parts += [("│" * bool(parts), "dim"), (key, f"dim{rest}")]
         parts.append((f" {name} ", _TAB_ON if chosen else ""))
@@ -135,6 +136,12 @@ def ribbons(marks: Sequence[Bookmark], on: str | None) -> Content:
             for count, said in tallied(mark.counts if mark else Counts())
         ]
     return Content.assemble(*parts)
+
+
+def _tab_name(mark: Bookmark | None) -> str:
+    if mark is None:
+        return _ALL
+    return named(mark.project) if mark.saved is None else mark.saved.name
 
 
 # A cast line says when it began, in the history view when it ended.

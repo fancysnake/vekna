@@ -328,3 +328,36 @@ class TestAudit:
             f" the user's is {user}\n\nno errors, nothing pointless\n"
         )
         assert code == 0
+
+    @staticmethod
+    def test_a_bookmark_is_the_user_s_to_save_and_one_it_cannot_show_is_an_error(
+        user: Path, repo: Path
+    ):
+        user.write_text(
+            '[[window.bookmarks]]\nname = "heals"\nprojects = ["gone"]\n',
+            encoding="utf-8",
+        )
+        project = repo / ".vekna.toml"
+        project.write_text(
+            '[[window.bookmarks]]\nname = "naps"\nrituals = ["nap"]\n', encoding="utf-8"
+        )
+
+        code, said = _audit()
+
+        assert said == (
+            "layers, nearest first:\n"
+            f"  1  {project}\n"
+            f"  2  {user}\n"
+            "\n"
+            "[window]\n"
+            '  bookmarks = [{"name": "heals", "projects": ["gone"]}]  ← 2\n'
+            "\n"
+            "errors:\n"
+            f"  {user}: [[window.bookmarks]] 'heals' names gone, which [projects]"
+            " does not have — bookmark ignored\n"
+            "\n"
+            "pointless:\n"
+            f"  {project}: [window] bookmarks is ignored: only {user}'s own [window]"
+            " sets it\n"
+        )
+        assert code == 1

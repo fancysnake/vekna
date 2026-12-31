@@ -186,6 +186,15 @@ def project_checkouts(problems: list[str]) -> dict[str, Path]:
     }
 
 
+# Every project the user's config names, by its name there, as a cast in it
+# names it: the repository of its checkout.
+def configured_projects() -> dict[str, str]:
+    return {
+        name: str(_repository(checkout))
+        for name, checkout in project_checkouts([]).items()
+    }
+
+
 # The user's project entries whose checkout is gone. An entry that names no
 # checkout is `config_layers`' to name, and is passed over here.
 def idle_projects() -> list[str]:

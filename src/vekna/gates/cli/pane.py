@@ -7,7 +7,7 @@ from textual.geometry import Size
 from textual.widgets import Log, Static, Tree
 from typing_extensions import override
 
-from vekna.pacts.casts import Bookmark
+from vekna.pacts.casts import Bookmark, Saved
 
 from .page import ribbons
 
@@ -48,7 +48,7 @@ class Ribbons(Static, can_focus=True):
         Binding("left,h", "app.scope('before')", show=False),
     ]
 
-    def show(self, marks: Sequence[Bookmark], on: str | None) -> None:
+    def show(self, marks: Sequence[Bookmark], on: Saved | str | None) -> None:
         self.update(ribbons(marks, on))
 
 

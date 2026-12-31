@@ -15,6 +15,11 @@ when.
 
 ### Added
 
+- **Bookmarks you keep in the window**: `[[window.bookmarks]]` in the user
+  config saves a tab by `name` that shows the casts of its `projects`, its
+  `rituals`, or both. Every window shows it before the tabs of the projects
+  that run, and it stays when nothing in it runs. A bookmark the window cannot
+  show is named in the note line and by `vekna audit`, and the others stay.
 - **`approved`** in `vekna.folio.coding` is an approval gate. It runs the
   agent and asks the operator about its answer, on every surface. `approve`
   returns the answer, `reject` raises `ApprovalRejectedError`, and any other

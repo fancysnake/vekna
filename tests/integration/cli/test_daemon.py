@@ -1600,8 +1600,11 @@ _ASKER = textwrap.dedent("""
     async def asker(_: NoComponents) -> Ask:
         return Ask()
     """)
-# A spawned cast is a fresh interpreter importing pydantic and the lexicon.
-_SPAWN_PATIENCE = 3000
+# A spawned cast is a fresh interpreter importing pydantic, the lexicon and the
+# Claude SDK, which alone takes seconds; a worktree cast spawns twice, once to
+# learn it needs a tree and once in it. A guard against a hang, not a speed
+# check.
+_SPAWN_PATIENCE = 9000
 _FLUSHED = "<flushed>"
 
 

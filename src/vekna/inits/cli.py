@@ -33,7 +33,12 @@ from vekna.links.service import (
 from vekna.links.socket_server import alive, attach
 from vekna.links.terminal import Terminal
 from vekna.links.vigil_config import vigil_problems
-from vekna.links.window_config import history_after, window_problems
+from vekna.links.window_config import (
+    WINDOW_KEYS,
+    history_after,
+    saved_bookmarks,
+    window_problems,
+)
 from vekna.links.worktrees import branch_of
 from vekna.mills.hub import Hub, recalled, replayed
 from vekna.pacts.screen import Screen
@@ -222,7 +227,7 @@ def _audit() -> None:
     ]
     machine = {
         "circle": MACHINE_KEYS,
-        "window": (),
+        "window": WINDOW_KEYS,
         "vigil": (),
         "discord": DISCORD_KEYS,
     }
@@ -494,6 +499,7 @@ async def tui_window(*, debug: bool = False, headless: bool = False) -> int:
         outside=Outside(
             branch_of=branch_of,
             history_after=partial(asyncio.to_thread, history_after, Path.cwd()),
+            saved=partial(asyncio.to_thread, saved_bookmarks),
             replaying=replay.going,
         ),
     )
