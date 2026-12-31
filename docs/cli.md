@@ -781,8 +781,8 @@ vekna version
 ```
 
 ```text
-vekna 3.3.0
-daemon 3.3.0 on /run/user/1000/vekna.sock
+vekna 3.4.0
+daemon 3.4.0 on /run/user/1000/vekna.sock
 ```
 
 With nothing listening the second line is `daemon: not running`. A daemon that
